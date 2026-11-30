@@ -125,28 +125,6 @@ namespace AutoServiceBooking.Web.Migrations
                     b.Property<decimal?>("FinalPrice")
                         .HasColumnType("numeric(10,2)");
 
-                    b.Property<string>("GuestVehicleFuelType")
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
-
-                    b.Property<string>("GuestVehicleLicensePlate")
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
-
-                    b.Property<string>("GuestVehicleMake")
-                        .HasMaxLength(60)
-                        .HasColumnType("character varying(60)");
-
-                    b.Property<int?>("GuestVehicleMileage")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("GuestVehicleModel")
-                        .HasMaxLength(60)
-                        .HasColumnType("character varying(60)");
-
-                    b.Property<int?>("GuestVehicleYear")
-                        .HasColumnType("integer");
-
                     b.Property<string>("ProblemDescription")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
@@ -170,6 +148,42 @@ namespace AutoServiceBooking.Web.Migrations
                     b.HasIndex("VehicleId");
 
                     b.ToTable("Bookings", (string)null);
+                });
+
+            modelBuilder.Entity("AutoServiceBooking.Web.Models.BookingGuestVehicle", b =>
+                {
+                    b.Property<int>("BookingId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("FuelType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("LicensePlate")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Make")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<int>("Mileage")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("BookingId");
+
+                    b.ToTable("BookingGuestVehicles", (string)null);
                 });
 
             modelBuilder.Entity("AutoServiceBooking.Web.Models.BookingMaterial", b =>
@@ -416,6 +430,15 @@ namespace AutoServiceBooking.Web.Migrations
                     b.Navigation("Vehicle");
                 });
 
+            modelBuilder.Entity("AutoServiceBooking.Web.Models.BookingGuestVehicle", b =>
+                {
+                    b.HasOne("AutoServiceBooking.Web.Models.Booking", null)
+                        .WithOne("GuestVehicle")
+                        .HasForeignKey("AutoServiceBooking.Web.Models.BookingGuestVehicle", "BookingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("AutoServiceBooking.Web.Models.BookingMaterial", b =>
                 {
                     b.HasOne("AutoServiceBooking.Web.Models.Booking", "Booking")
@@ -484,6 +507,8 @@ namespace AutoServiceBooking.Web.Migrations
             modelBuilder.Entity("AutoServiceBooking.Web.Models.Booking", b =>
                 {
                     b.Navigation("BookingMaterials");
+
+                    b.Navigation("GuestVehicle");
                 });
 
             modelBuilder.Entity("AutoServiceBooking.Web.Models.Vehicle", b =>

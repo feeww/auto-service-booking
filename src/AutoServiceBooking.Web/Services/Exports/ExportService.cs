@@ -55,7 +55,7 @@ namespace AutoServiceBooking.Web.Services.Exports
                                 columns.RelativeColumn();
                             });
 
-                            AddInfoRow(table, "Авто", GetVehicleTitle(booking));
+                            AddInfoRow(table, "Авто", booking.GetVehicleTitle());
                             AddInfoRow(table, "Послуга", booking.AutoService.Name);
                             AddInfoRow(table, "Дата запису", scheduledAt.ToString("dd.MM.yyyy HH:mm"));
                             AddInfoRow(table, "Дата завершення", completedAt?.ToString("dd.MM.yyyy HH:mm") ?? "Не вказано");
@@ -249,16 +249,6 @@ namespace AutoServiceBooking.Web.Services.Exports
         private static string FormatMoney(decimal? value)
         {
             return value.HasValue ? $"{value.Value:0.##} грн" : "Не вказано";
-        }
-
-        private static string GetVehicleTitle(Booking booking)
-        {
-            if (booking.Vehicle != null)
-            {
-                return $"{booking.Vehicle.LicensePlate} — {booking.Vehicle.Make} {booking.Vehicle.Model} ({booking.Vehicle.Year})";
-            }
-
-            return $"{booking.GuestVehicleLicensePlate} — {booking.GuestVehicleMake} {booking.GuestVehicleModel} ({booking.GuestVehicleYear})";
         }
     }
 }

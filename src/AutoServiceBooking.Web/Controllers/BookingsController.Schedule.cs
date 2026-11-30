@@ -25,6 +25,7 @@ namespace AutoServiceBooking.Web.Controllers
             List<Booking> scheduleBookings = await _dbContext.Bookings
                 .Include(booking => booking.AutoService)
                 .Include(booking => booking.Vehicle)
+                .Include(booking => booking.GuestVehicle)
                 .Where(booking => booking.ScheduledAt >= scheduleStartUtc && booking.ScheduledAt < scheduleEndUtc)
                 .OrderBy(booking => booking.ScheduledAt)
                 .ToListAsync();
@@ -70,7 +71,7 @@ namespace AutoServiceBooking.Web.Controllers
                         CustomerName = booking.CustomerName,
                         CustomerPhone = booking.CustomerPhone,
                         AutoServiceName = booking.AutoService.Name,
-                        VehicleTitle = GetVehicleTitle(booking),
+                        VehicleTitle = booking.GetVehicleTitle(),
                         StatusName = booking.Status.GetDisplayName(),
                         StatusCssClass = GetStatusCssClass(booking.Status)
                     })

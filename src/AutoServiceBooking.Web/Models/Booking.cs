@@ -40,16 +40,11 @@ namespace AutoServiceBooking.Web.Models
             string customerName,
             string customerPhone,
             string? customerEmail,
-            string vehicleMake,
-            string vehicleModel,
-            int vehicleYear,
-            string vehicleLicensePlate,
-            int vehicleMileage,
-            VehicleFuelType vehicleFuelType)
+            BookingGuestVehicle guestVehicle)
         {
             ValidateCore(autoServiceId, scheduledAt);
             ValidateCustomer(customerName, customerPhone);
-            ValidateGuestVehicle(vehicleMake, vehicleModel, vehicleYear, vehicleLicensePlate, vehicleMileage);
+            ArgumentNullException.ThrowIfNull(guestVehicle);
 
             AutoServiceId = autoServiceId;
             ScheduledAt = scheduledAt;
@@ -57,12 +52,7 @@ namespace AutoServiceBooking.Web.Models
             CustomerName = customerName.Trim();
             CustomerPhone = customerPhone.Trim();
             CustomerEmail = customerEmail?.Trim();
-            GuestVehicleMake = vehicleMake.Trim();
-            GuestVehicleModel = vehicleModel.Trim();
-            GuestVehicleYear = vehicleYear;
-            GuestVehicleLicensePlate = vehicleLicensePlate.Trim().ToUpperInvariant();
-            GuestVehicleMileage = vehicleMileage;
-            GuestVehicleFuelType = vehicleFuelType;
+            GuestVehicle = guestVehicle;
             Status = BookingStatus.Pending;
         }
 
@@ -71,6 +61,8 @@ namespace AutoServiceBooking.Web.Models
         public int? VehicleId { get; private set; }
 
         public Vehicle? Vehicle { get; private set; }
+
+        public BookingGuestVehicle? GuestVehicle { get; private set; }
 
         public int AutoServiceId { get; private set; }
 
@@ -92,21 +84,6 @@ namespace AutoServiceBooking.Web.Models
         [EmailAddress]
         [StringLength(100)]
         public string? CustomerEmail { get; private set; }
-
-        [StringLength(60)]
-        public string? GuestVehicleMake { get; private set; }
-
-        [StringLength(60)]
-        public string? GuestVehicleModel { get; private set; }
-
-        public int? GuestVehicleYear { get; private set; }
-
-        [StringLength(20)]
-        public string? GuestVehicleLicensePlate { get; private set; }
-
-        public int? GuestVehicleMileage { get; private set; }
-
-        public VehicleFuelType? GuestVehicleFuelType { get; private set; }
 
         public decimal? FinalPrice { get; private set; }
 
@@ -275,34 +252,6 @@ namespace AutoServiceBooking.Web.Models
             if (string.IsNullOrWhiteSpace(customerPhone))
             {
                 throw new ArgumentException("Телефон клієнта обов'язковий.", nameof(customerPhone));
-            }
-        }
-
-        private static void ValidateGuestVehicle(string make, string model, int year, string licensePlate, int mileage)
-        {
-            if (string.IsNullOrWhiteSpace(make))
-            {
-                throw new ArgumentException("Марка автомобіля обов'язкова.", nameof(make));
-            }
-
-            if (string.IsNullOrWhiteSpace(model))
-            {
-                throw new ArgumentException("Модель автомобіля обов'язкова.", nameof(model));
-            }
-
-            if (year < 1900 || year > DateTime.UtcNow.Year + 1)
-            {
-                throw new ArgumentException("Рік випуску автомобіля некоректний.", nameof(year));
-            }
-
-            if (string.IsNullOrWhiteSpace(licensePlate))
-            {
-                throw new ArgumentException("Номерний знак обов'язковий.", nameof(licensePlate));
-            }
-
-            if (mileage < 0)
-            {
-                throw new ArgumentException("Пробіг не може бути від'ємним.", nameof(mileage));
             }
         }
     }

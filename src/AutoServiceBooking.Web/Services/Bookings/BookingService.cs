@@ -232,6 +232,14 @@ namespace AutoServiceBooking.Web.Services.Bookings
 
         private static Booking CreateGuestBooking(BookingCreateViewModel formModel, DateTime scheduledAtUtc)
         {
+            BookingGuestVehicle vehicle = new BookingGuestVehicle(
+                formModel.VehicleMake!,
+                formModel.VehicleModel!,
+                formModel.VehicleYear!.Value,
+                formModel.VehicleLicensePlate!,
+                formModel.VehicleMileage!.Value,
+                formModel.VehicleFuelType);
+
             return new Booking(
                 formModel.AutoServiceId!.Value,
                 scheduledAtUtc,
@@ -239,12 +247,7 @@ namespace AutoServiceBooking.Web.Services.Bookings
                 formModel.CustomerName,
                 formModel.CustomerPhone,
                 formModel.CustomerEmail,
-                formModel.VehicleMake!,
-                formModel.VehicleModel!,
-                formModel.VehicleYear!.Value,
-                formModel.VehicleLicensePlate!,
-                formModel.VehicleMileage!.Value,
-                formModel.VehicleFuelType);
+                vehicle);
         }
 
         private async Task<BookingOperationResult> ChangeBookingAsync(int id, Action<Booking> changeBooking)

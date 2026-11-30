@@ -136,9 +136,10 @@ namespace AutoServiceBooking.Web.Controllers
                 (booking.Vehicle != null && EF.Functions.ILike(booking.Vehicle.Make, searchTerm)) ||
                 (booking.Vehicle != null && EF.Functions.ILike(booking.Vehicle.Model, searchTerm)) ||
                 (booking.Vehicle != null && EF.Functions.ILike(booking.Vehicle.LicensePlate, searchTerm)) ||
-                (booking.GuestVehicleMake != null && EF.Functions.ILike(booking.GuestVehicleMake, searchTerm)) ||
-                (booking.GuestVehicleModel != null && EF.Functions.ILike(booking.GuestVehicleModel, searchTerm)) ||
-                (booking.GuestVehicleLicensePlate != null && EF.Functions.ILike(booking.GuestVehicleLicensePlate, searchTerm)) ||
+                (includeCustomerFields && booking.GuestVehicle != null && (
+                    EF.Functions.ILike(booking.GuestVehicle.Make, searchTerm) ||
+                    EF.Functions.ILike(booking.GuestVehicle.Model, searchTerm) ||
+                    EF.Functions.ILike(booking.GuestVehicle.LicensePlate, searchTerm))) ||
                 (includeCustomerFields && EF.Functions.ILike(booking.CustomerName, searchTerm)) ||
                 (includeCustomerFields && EF.Functions.ILike(booking.CustomerPhone, searchTerm)) ||
                 (includeCustomerFields && booking.CustomerEmail != null && EF.Functions.ILike(booking.CustomerEmail, searchTerm)));
@@ -159,7 +160,7 @@ namespace AutoServiceBooking.Web.Controllers
                 StatusName = booking.Status.GetDisplayName(),
                 StatusCssClass = GetStatusCssClass(booking.Status),
                 IsClosedWithoutEstimate = booking.Status == BookingStatus.Cancelled || booking.Status == BookingStatus.Rejected,
-                VehicleTitle = GetVehicleTitle(booking),
+                VehicleTitle = booking.GetVehicleTitle(),
                 CustomerName = booking.CustomerName,
                 CustomerPhone = booking.CustomerPhone,
                 CustomerEmail = booking.CustomerEmail,
@@ -185,16 +186,6 @@ namespace AutoServiceBooking.Web.Controllers
                 CanComplete = isAdminView && booking.Status == BookingStatus.InProgress,
                 CanExportAct = booking.Status == BookingStatus.Completed
             };
-        }
-
-        private static string GetVehicleTitle(Booking booking)
-        {
-            if (booking.Vehicle != null)
-            {
-                return $"{booking.Vehicle.LicensePlate} — {booking.Vehicle.Make} {booking.Vehicle.Model} ({booking.Vehicle.Year})";
-            }
-
-            return $"{booking.GuestVehicleLicensePlate} — {booking.GuestVehicleMake} {booking.GuestVehicleModel} ({booking.GuestVehicleYear})";
         }
 
         private static string GetStatusCssClass(BookingStatus status)

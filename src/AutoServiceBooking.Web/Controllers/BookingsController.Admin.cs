@@ -18,7 +18,8 @@ namespace AutoServiceBooking.Web.Controllers
         {
             IQueryable<Booking> query = _dbContext.Bookings
                 .Include(booking => booking.AutoService)
-                .Include(booking => booking.Vehicle);
+                .Include(booking => booking.Vehicle)
+                .Include(booking => booking.GuestVehicle);
 
             query = ApplyBookingFilters(query, search, status, true);
 
@@ -79,7 +80,7 @@ namespace AutoServiceBooking.Web.Controllers
             int id,
             decimal? finalPrice,
             string? adminComment,
-            Dictionary<int, string?>? materialQuantities)
+            [FromForm(Name = "materialQuantities")] Dictionary<int, string?>? materialQuantities)
         {
             if (!ModelState.IsValid || !finalPrice.HasValue)
             {
@@ -128,7 +129,8 @@ namespace AutoServiceBooking.Web.Controllers
 
             IQueryable<Booking> query = _dbContext.Bookings
                 .Include(booking => booking.AutoService)
-                .Include(booking => booking.Vehicle);
+                .Include(booking => booking.Vehicle)
+                .Include(booking => booking.GuestVehicle);
 
             if (!isAdmin)
             {

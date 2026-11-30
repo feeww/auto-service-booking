@@ -21,6 +21,7 @@ namespace AutoServiceBooking.Web.Data
         public DbSet<Vehicle> Vehicles { get; set; }
 
         public DbSet<Booking> Bookings { get; set; }
+        public DbSet<BookingGuestVehicle> BookingGuestVehicles { get; set; }
 
         public DbSet<BlockedDate> BlockedDates { get; set; }
 
@@ -99,10 +100,6 @@ namespace AutoServiceBooking.Web.Data
                 entity.Property(booking => booking.CustomerName).HasMaxLength(100).IsRequired();
                 entity.Property(booking => booking.CustomerPhone).HasMaxLength(30).IsRequired();
                 entity.Property(booking => booking.CustomerEmail).HasMaxLength(100);
-                entity.Property(booking => booking.GuestVehicleMake).HasMaxLength(60);
-                entity.Property(booking => booking.GuestVehicleModel).HasMaxLength(60);
-                entity.Property(booking => booking.GuestVehicleLicensePlate).HasMaxLength(20);
-                entity.Property(booking => booking.GuestVehicleFuelType).HasConversion<string>().HasMaxLength(20);
                 entity.Property(booking => booking.FinalPrice).HasColumnType("numeric(10,2)");
                 entity.Property(booking => booking.EstimatedPrice).HasColumnType("numeric(10,2)");
                 entity.Property(booking => booking.EstimatedDurationMinutes);
@@ -120,6 +117,23 @@ namespace AutoServiceBooking.Web.Data
                     .WithMany(autoService => autoService.Bookings)
                     .HasForeignKey(booking => booking.AutoServiceId)
                     .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<BookingGuestVehicle>(entity =>
+            {
+                entity.ToTable("BookingGuestVehicles");
+
+                entity.HasKey(vehicle => vehicle.BookingId);
+                entity.Property(vehicle => vehicle.BookingId).ValueGeneratedNever();
+                entity.Property(vehicle => vehicle.Make).HasMaxLength(60).IsRequired();
+                entity.Property(vehicle => vehicle.Model).HasMaxLength(60).IsRequired();
+                entity.Property(vehicle => vehicle.LicensePlate).HasMaxLength(20).IsRequired();
+                entity.Property(vehicle => vehicle.FuelType).HasConversion<string>().HasMaxLength(20).IsRequired();
+
+                entity.HasOne<Booking>()
+                    .WithOne(booking => booking.GuestVehicle)
+                    .HasForeignKey<BookingGuestVehicle>(vehicle => vehicle.BookingId)
+                    .OnDelete(DeleteBehavior.Cascade);
             });
 
             modelBuilder.Entity<BlockedDate>(entity =>
