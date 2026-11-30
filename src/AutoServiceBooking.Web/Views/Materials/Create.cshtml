@@ -1,0 +1,53 @@
+@model AutoServiceBooking.Web.ViewModels.MaterialFormViewModel
+
+@{
+    ViewData["Title"] = "Додати матеріал";
+}
+
+<section class="auth-section cabinet-form-section">
+    <h1>Додати матеріал</h1>
+
+    <div class="form-wrapper">
+        <form asp-action="Create" method="post" data-material-form>
+            <div asp-validation-summary="ModelOnly" class="validation-error"></div>
+
+            <div class="form-row">
+                <label asp-for="Name"></label>
+                <input asp-for="Name" placeholder="Наприклад, Гальмівні колодки" required />
+                <span asp-validation-for="Name" class="validation-error"></span>
+            </div>
+
+            <div class="form-row">
+                <label asp-for="CategoryId"></label>
+                <select asp-for="CategoryId" asp-items="Model.CategoryOptions" required data-material-category>
+                    <option value="">Оберіть категорію</option>
+                    <option value="0">Нова категорія</option>
+                </select>
+                <span asp-validation-for="CategoryId" class="validation-error"></span>
+            </div>
+
+            <div class="form-row" data-new-material-category>
+                <label asp-for="NewCategoryName"></label>
+                <input asp-for="NewCategoryName" placeholder="Наприклад, Гальмівна система" />
+                <span asp-validation-for="NewCategoryName" class="validation-error"></span>
+            </div>
+
+            <div class="form-row">
+                <label asp-for="Unit"></label>
+                <select asp-for="Unit" required>
+                    <option value="">Оберіть одиницю</option>
+                    <option value="шт.">Штуки (шт.)</option>
+                    <option value="л">Літри (л)</option>
+                    <option value="кг">Кілограми (кг)</option>
+                    <option value="м">Метри (м)</option>
+                </select>
+                <span asp-validation-for="Unit" class="validation-error"></span>
+            </div>
+
+            <div class="form-actions">
+                <button class="primary-button" type="submit">Зберегти</button>
+                <a class="secondary-link" asp-action="Index">Скасувати</a>
+            </div>
+        </form>
+    </div>
+</section>

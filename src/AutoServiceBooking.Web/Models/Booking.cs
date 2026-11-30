@@ -1,16 +1,17 @@
 using System.ComponentModel.DataAnnotations;
-using AutoServiceBooking.Web.Models.Users;
 
 namespace AutoServiceBooking.Web.Models
 {
     public class Booking
     {
+        public const decimal MaximumFinalPrice = 99999999.99m;
+        public const int MaximumAdminCommentLength = 1000;
+
         protected Booking()
         {
         }
 
         public Booking(
-            int clientUserId,
             int vehicleId,
             int autoServiceId,
             DateTime scheduledAt,
@@ -19,10 +20,9 @@ namespace AutoServiceBooking.Web.Models
             string customerPhone,
             string? customerEmail)
         {
-            ValidateLinkedBooking(clientUserId, vehicleId, autoServiceId, scheduledAt);
+            ValidateLinkedBooking(vehicleId, autoServiceId, scheduledAt);
             ValidateCustomer(customerName, customerPhone);
 
-            ClientUserId = clientUserId;
             VehicleId = vehicleId;
             AutoServiceId = autoServiceId;
             ScheduledAt = scheduledAt;
@@ -67,10 +67,6 @@ namespace AutoServiceBooking.Web.Models
         }
 
         public int Id { get; private set; }
-
-        public int? ClientUserId { get; private set; }
-
-        public ClientUser? ClientUser { get; private set; }
 
         public int? VehicleId { get; private set; }
 
@@ -118,7 +114,7 @@ namespace AutoServiceBooking.Web.Models
 
         public int? EstimatedDurationMinutes { get; private set; }
 
-        [StringLength(1000)]
+        [StringLength(MaximumAdminCommentLength)]
         public string? AdminComment { get; private set; }
 
         public BookingStatus Status { get; private set; } = BookingStatus.Pending;
@@ -127,6 +123,8 @@ namespace AutoServiceBooking.Web.Models
 
         public DateTime? CompletedAt { get; private set; }
 
+        public ICollection<BookingMaterial> BookingMaterials { get; private set; } = new List<BookingMaterial>();
+
         public void UpdateDetails(int vehicleId, int autoServiceId, DateTime scheduledAt, string? problemDescription)
         {
             if (Status != BookingStatus.Pending)
@@ -134,12 +132,12 @@ namespace AutoServiceBooking.Web.Models
                 throw new InvalidOperationException("Редагувати можна тільки записи зі статусом 'Очікує'.");
             }
 
-            if (ClientUserId == null)
+            if (VehicleId == null)
             {
                 throw new InvalidOperationException("Гостьовий запис не можна редагувати як запис збереженого авто.");
             }
 
-            ValidateLinkedBooking(ClientUserId.Value, vehicleId, autoServiceId, scheduledAt);
+            ValidateLinkedBooking(vehicleId, autoServiceId, scheduledAt);
 
             VehicleId = vehicleId;
             AutoServiceId = autoServiceId;
@@ -174,21 +172,6 @@ namespace AutoServiceBooking.Web.Models
             EstimatedDurationMinutes = estimatedDurationMinutes;
         }
 
-        public void UpdateAdminComment(string? adminComment)
-        {
-            AdminComment = adminComment?.Trim();
-        }
-
-        private void SetFinalPrice(decimal finalPrice)
-        {
-            if (finalPrice < 0)
-            {
-                throw new ArgumentException("Фінальна ціна не може бути від'ємною.", nameof(finalPrice));
-            }
-
-            FinalPrice = finalPrice;
-        }
-
         public void Reject()
         {
             if (Status != BookingStatus.Pending && Status != BookingStatus.Confirmed)
@@ -220,22 +203,28 @@ namespace AutoServiceBooking.Web.Models
             Status = BookingStatus.InProgress;
         }
 
-        private void Complete()
+        public void Complete(decimal finalPrice, string? adminComment)
         {
             if (Status != BookingStatus.InProgress)
             {
                 throw new InvalidOperationException("Завершити можна тільки запис, який перебуває в роботі.");
             }
 
+            if (finalPrice < 0 || finalPrice > MaximumFinalPrice || decimal.Round(finalPrice, 2) != finalPrice)
+            {
+                throw new ArgumentException("Вкажіть фінальну ціну від 0 до 99 999 999,99 грн з точністю до копійок.", nameof(finalPrice));
+            }
+
+            string? comment = adminComment?.Trim();
+            if (comment?.Length > MaximumAdminCommentLength)
+            {
+                throw new ArgumentException($"Коментар може містити до {MaximumAdminCommentLength} символів.", nameof(adminComment));
+            }
+
+            FinalPrice = finalPrice;
+            AdminComment = comment;
             Status = BookingStatus.Completed;
             CompletedAt = DateTime.UtcNow;
-        }
-
-        public void Complete(decimal finalPrice, string? adminComment)
-        {
-            SetFinalPrice(finalPrice);
-            UpdateAdminComment(adminComment);
-            Complete();
         }
 
         public void Cancel()
@@ -253,13 +242,8 @@ namespace AutoServiceBooking.Web.Models
             Status = BookingStatus.Cancelled;
         }
 
-        private static void ValidateLinkedBooking(int clientUserId, int vehicleId, int autoServiceId, DateTime scheduledAt)
+        private static void ValidateLinkedBooking(int vehicleId, int autoServiceId, DateTime scheduledAt)
         {
-            if (clientUserId <= 0)
-            {
-                throw new ArgumentException("Клієнт обов'язковий.", nameof(clientUserId));
-            }
-
             if (vehicleId <= 0)
             {
                 throw new ArgumentException("Автомобіль обов'язковий.", nameof(vehicleId));

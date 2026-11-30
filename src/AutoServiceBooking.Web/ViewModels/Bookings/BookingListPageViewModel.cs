@@ -24,5 +24,6 @@ namespace AutoServiceBooking.Web.ViewModels
         public int SlotStepMinutes { get; set; } = 30;
         public List<BookingBlockedDateViewModel> BlockedDates { get; set; } = new();
         public List<BookingOccupiedIntervalViewModel> OccupiedIntervals { get; set; } = new();
+        public List<MaterialStockItemViewModel> MaterialOptions { get; set; } = new();
     }
 }

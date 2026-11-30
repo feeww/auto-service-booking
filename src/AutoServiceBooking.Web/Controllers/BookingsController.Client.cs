@@ -24,7 +24,7 @@ namespace AutoServiceBooking.Web.Controllers
             IQueryable<Booking> query = _dbContext.Bookings
                 .Include(booking => booking.AutoService)
                 .Include(booking => booking.Vehicle)
-                .Where(booking => booking.ClientUserId == clientUserId);
+                .Where(booking => booking.Vehicle != null && booking.Vehicle.ClientUserId == clientUserId);
 
             query = ApplyBookingFilters(query, search, status, false);
 

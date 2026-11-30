@@ -2,6 +2,7 @@ using AutoServiceBooking.Web.Extensions;
 using AutoServiceBooking.Web.Models;
 using AutoServiceBooking.Web.Models.Users;
 using AutoServiceBooking.Web.Services.Bookings;
+using AutoServiceBooking.Web.Validation;
 using AutoServiceBooking.Web.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -27,10 +28,19 @@ namespace AutoServiceBooking.Web.Controllers
             List<Booking> bookings = await ApplyBookingSort(query, sort)
                 .Skip((pageNumber - 1) * BookingPageSize)
                 .Take(BookingPageSize)
+                .Include(booking => booking.BookingMaterials)
+                .ThenInclude(bookingMaterial => bookingMaterial.Material)
                 .ToListAsync();
 
             BookingListPageViewModel model = CreateBookingListPage(bookings, search, status, sort, true, pageNumber, totalBookings);
             await FillAdminAvailabilityAsync(model);
+
+            if (model.Bookings.Any(booking => booking.CanComplete))
+            {
+                model.MaterialOptions = (await _inventoryService.GetStockAsync())
+                    .Where(material => material.AvailableQuantity > 0)
+                    .ToList();
+            }
 
             return View(model);
         }
@@ -65,9 +75,38 @@ namespace AutoServiceBooking.Web.Controllers
         [HttpPost]
         [Authorize(Roles = "Admin")]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Complete(int id, decimal finalPrice, string? adminComment)
+        public async Task<IActionResult> Complete(
+            int id,
+            decimal? finalPrice,
+            string? adminComment,
+            Dictionary<int, string?>? materialQuantities)
         {
-            BookingOperationResult result = await _bookingService.CompleteAsync(id, finalPrice, adminComment);
+            if (!ModelState.IsValid || !finalPrice.HasValue)
+            {
+                return HandleAdminBookingResult(BookingOperationResult.Fail("Перевірте фінальну ціну й кількість матеріалів."), string.Empty);
+            }
+
+            Dictionary<int, decimal> usedMaterials = new();
+
+            if (materialQuantities != null)
+            {
+                foreach ((int materialId, string? value) in materialQuantities)
+                {
+                    if (string.IsNullOrWhiteSpace(value))
+                    {
+                        continue;
+                    }
+
+                    if (!MaterialQuantity.TryParse(value, out decimal quantity))
+                    {
+                        return HandleAdminBookingResult(BookingOperationResult.Fail("Вкажіть кількість матеріалу числом."), string.Empty);
+                    }
+
+                    usedMaterials.Add(materialId, quantity);
+                }
+            }
+
+            BookingOperationResult result = await _bookingService.CompleteAsync(id, finalPrice.Value, adminComment, usedMaterials);
             return HandleAdminBookingResult(result, "Запис завершено.");
         }
 
@@ -93,7 +132,7 @@ namespace AutoServiceBooking.Web.Controllers
 
             if (!isAdmin)
             {
-                query = query.Where(booking => booking.ClientUserId == clientUserId);
+                query = query.Where(booking => booking.Vehicle != null && booking.Vehicle.ClientUserId == clientUserId);
             }
 
             Booking? booking = await query.FirstOrDefaultAsync(currentBooking => currentBooking.Id == id);

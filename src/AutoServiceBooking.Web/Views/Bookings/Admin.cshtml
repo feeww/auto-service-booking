@@ -1,4 +1,6 @@
 @model AutoServiceBooking.Web.ViewModels.BookingListPageViewModel
+@using AutoServiceBooking.Web.Validation
+@using System.Globalization
 
 @{
     ViewData["Title"] = "Заявки клієнтів";
@@ -26,6 +28,7 @@
     <nav class="vehicle-tabs admin-tabs" aria-label="Адмінські розділи">
         <a class="vehicle-tab active" asp-action="Admin">Заявки <span>@Model.TotalItems</span></a>
         <a class="vehicle-tab" asp-action="Schedule">Розклад</a>
+        <a class="vehicle-tab" asp-controller="Materials" asp-action="Index">Склад</a>
     </nav>
 
     <form class="booking-filter-form" method="get">
@@ -148,12 +151,31 @@
 
                         @if (!string.IsNullOrWhiteSpace(booking.ProblemDescription))
                         {
-                            <p class="booking-description"><strong>Опис клієнта:</strong> @booking.ProblemDescription</p>
+                            <section class="booking-card-section">
+                                <h3>Опис клієнта</h3>
+                                <p>@booking.ProblemDescription</p>
+                            </section>
                         }
 
                         @if (!string.IsNullOrWhiteSpace(booking.AdminComment))
                         {
-                            <p class="booking-admin-comment"><strong>Коментар:</strong> @booking.AdminComment</p>
+                            <section class="booking-card-section">
+                                <h3>Коментар</h3>
+                                <p>@booking.AdminComment</p>
+                            </section>
+                        }
+
+                        @if (booking.UsedMaterials.Count > 0)
+                        {
+                            <section class="booking-card-section">
+                                <h3>Використані матеріали</h3>
+                                <ul role="list">
+                                    @foreach (var material in booking.UsedMaterials)
+                                    {
+                                        <li>@material.Name — @material.Quantity.ToString("0.###", CultureInfo.GetCultureInfo("uk-UA")) @material.Unit</li>
+                                    }
+                                </ul>
+                            </section>
                         }
                     </div>
 
@@ -224,8 +246,49 @@
                         @if (booking.CanComplete)
                         {
                             <form class="complete-booking-form" asp-action="Complete" asp-route-id="@booking.Id" method="post">
-                                <input name="finalPrice" type="number" min="0" step="0.01" placeholder="Фінальна ціна" required />
-                                <textarea name="adminComment" rows="2" placeholder="Коментар для клієнта"></textarea>
+                                <input name="finalPrice" type="number" min="0" max="@Booking.MaximumFinalPrice.ToString(CultureInfo.InvariantCulture)"
+                                       step="0.01" placeholder="Фінальна ціна" required />
+                                <textarea name="adminComment" rows="2" maxlength="@Booking.MaximumAdminCommentLength" placeholder="Коментар для клієнта"></textarea>
+                                <details class="booking-materials" data-booking-materials>
+                                    <summary>Використані матеріали<span data-material-count></span></summary>
+                                    @if (Model.MaterialOptions.Count > 0)
+                                    {
+                                        <div class="booking-material-picker">
+                                            <select aria-label="Матеріал для списання" data-material-picker>
+                                                <option value="">Оберіть матеріал</option>
+                                                @foreach (var category in Model.MaterialOptions.GroupBy(material => material.CategoryName))
+                                                {
+                                                    <optgroup label="@category.Key">
+                                                        @foreach (var material in category)
+                                                        {
+                                                            <option value="@material.Id"
+                                                                    data-step="@MaterialQuantity.Step(material.Unit)"
+                                                                    data-max="@material.AvailableQuantity.ToString(CultureInfo.InvariantCulture)"
+                                                                    data-balance="@material.Balance.ToString("0.###", CultureInfo.GetCultureInfo("uk-UA")) @material.Unit">@material.Name, @material.Unit</option>
+                                                        }
+                                                    </optgroup>
+                                                }
+                                            </select>
+                                            <button type="button" class="action-button action-secondary" data-material-add disabled>Додати</button>
+                                        </div>
+
+                                        <div class="booking-material-selection" data-material-selection></div>
+                                        <template data-material-row>
+                                            <div class="booking-material-row">
+                                                <div>
+                                                    <strong data-material-name></strong>
+                                                    <small data-material-balance></small>
+                                                </div>
+                                                <input type="number" placeholder="К-сть" required data-material-quantity />
+                                                <button type="button" class="booking-material-remove" data-material-remove>&times;</button>
+                                            </div>
+                                        </template>
+                                    }
+                                    else
+                                    {
+                                        <p>На складі немає матеріалів, доступних для списання.</p>
+                                    }
+                                </details>
                                 <button class="action-button action-primary" type="submit">Завершити</button>
                             </form>
                         }

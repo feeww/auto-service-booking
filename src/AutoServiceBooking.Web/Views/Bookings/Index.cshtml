@@ -138,12 +138,18 @@
 
                         @if (!string.IsNullOrWhiteSpace(booking.ProblemDescription))
                         {
-                            <p class="booking-description">@booking.ProblemDescription</p>
+                            <section class="booking-card-section">
+                                <h3>Опис заявки</h3>
+                                <p>@booking.ProblemDescription</p>
+                            </section>
                         }
 
                         @if (!string.IsNullOrWhiteSpace(booking.AdminComment))
                         {
-                            <p class="booking-admin-comment"><strong>Коментар сервісу:</strong> @booking.AdminComment</p>
+                            <section class="booking-card-section">
+                                <h3>Коментар сервісу</h3>
+                                <p>@booking.AdminComment</p>
+                            </section>
                         }
                     </div>
 

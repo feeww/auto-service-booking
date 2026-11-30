@@ -168,6 +168,15 @@ namespace AutoServiceBooking.Web.Controllers
                 EstimatedPrice = booking.EstimatedPrice,
                 EstimatedDurationMinutes = booking.EstimatedDurationMinutes,
                 AdminComment = booking.AdminComment,
+                UsedMaterials = booking.BookingMaterials
+                    .OrderBy(bookingMaterial => bookingMaterial.Material.Name)
+                    .Select(bookingMaterial => new BookingUsedMaterialViewModel
+                    {
+                        Name = bookingMaterial.Material.Name,
+                        Unit = bookingMaterial.Material.Unit,
+                        Quantity = bookingMaterial.Quantity
+                    })
+                    .ToList(),
                 CanCancel = !isAdminView && (booking.Status == BookingStatus.Pending || booking.Status == BookingStatus.Confirmed),
                 CanConfirm = isAdminView && booking.Status == BookingStatus.Pending,
                 CanReject = isAdminView && (booking.Status == BookingStatus.Pending || booking.Status == BookingStatus.Confirmed),

@@ -1,8 +1,10 @@
 using AutoServiceBooking.Web.Data;
 using AutoServiceBooking.Web.Models;
+using AutoServiceBooking.Web.Services.Materials;
 using AutoServiceBooking.Web.Services.Scheduling;
 using AutoServiceBooking.Web.ViewModels;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace AutoServiceBooking.Web.Services.Bookings
 {
@@ -10,11 +12,14 @@ namespace AutoServiceBooking.Web.Services.Bookings
     {
         private readonly ApplicationDbContext _dbContext;
         private readonly IScheduleService _scheduleService;
+        private readonly MaterialInventoryService _inventoryService;
 
-        public BookingService(ApplicationDbContext dbContext, IScheduleService scheduleService)
+        public BookingService(
+            ApplicationDbContext dbContext, IScheduleService scheduleService, MaterialInventoryService inventoryService)
         {
             _dbContext = dbContext;
             _scheduleService = scheduleService;
+            _inventoryService = inventoryService;
         }
 
         public async Task<BookingOperationResult> CreateAsync(BookingCreateViewModel formModel, int? clientUserId)
@@ -70,9 +75,53 @@ namespace AutoServiceBooking.Web.Services.Bookings
             return await ChangeBookingAsync(id, booking => booking.StartWork());
         }
 
-        public async Task<BookingOperationResult> CompleteAsync(int id, decimal finalPrice, string? adminComment)
+        public async Task<BookingOperationResult> CompleteAsync(
+            int id,
+            decimal finalPrice,
+            string? adminComment,
+            IReadOnlyDictionary<int, decimal>? usedMaterials = null)
         {
-            return await ChangeBookingAsync(id, booking => booking.Complete(finalPrice, adminComment));
+            if (usedMaterials == null || usedMaterials.Count == 0)
+            {
+                return await ChangeBookingAsync(id, booking => booking.Complete(finalPrice, adminComment));
+            }
+
+            int[] materialIds = usedMaterials.Keys.ToArray();
+            await using var transaction = await _dbContext.Database.BeginTransactionAsync();
+            List<Material> materials = await _inventoryService.LockMaterialsAsync(materialIds);
+
+            if (materials.Count != materialIds.Length)
+            {
+                return BookingOperationResult.Fail("Один із матеріалів відсутній у довіднику.");
+            }
+
+            Dictionary<int, decimal> balances = (await _inventoryService.GetStockAsync(materialIds))
+                .ToDictionary(material => material.Id, material => material.Balance);
+            BookingOperationResult result = await ChangeBookingAsync(id, booking =>
+            {
+                List<BookingMaterial> usage = new();
+
+                foreach (Material material in materials)
+                {
+                    BookingMaterial item = new BookingMaterial(booking.Id, material, usedMaterials[material.Id]);
+                    if (item.Quantity > balances[material.Id])
+                    {
+                        throw new InvalidOperationException($"Недостатньо матеріалу «{material.Name}». Перевірте залишок на складі.");
+                    }
+
+                    usage.Add(item);
+                }
+
+                booking.Complete(finalPrice, adminComment);
+                _dbContext.BookingMaterials.AddRange(usage);
+            });
+
+            if (result.Success)
+            {
+                await transaction.CommitAsync();
+            }
+
+            return result;
         }
 
         public async Task<BookingOperationResult> RescheduleAsync(int id, DateTime scheduledAt)
@@ -105,7 +154,9 @@ namespace AutoServiceBooking.Web.Services.Bookings
         public async Task<BookingOperationResult> CancelAsync(int id, int clientUserId)
         {
             Booking? booking = await _dbContext.Bookings
-                .FirstOrDefaultAsync(currentBooking => currentBooking.Id == id && currentBooking.ClientUserId == clientUserId);
+                .FirstOrDefaultAsync(currentBooking => currentBooking.Id == id &&
+                    currentBooking.Vehicle != null &&
+                    currentBooking.Vehicle.ClientUserId == clientUserId);
 
             if (booking == null)
             {
@@ -136,7 +187,6 @@ namespace AutoServiceBooking.Web.Services.Bookings
                 }
 
                 Booking booking = new Booking(
-                    clientUserId,
                     savedVehicle.Id,
                     formModel.AutoServiceId!.Value,
                     scheduledAtUtc,
@@ -165,7 +215,6 @@ namespace AutoServiceBooking.Web.Services.Bookings
             await _dbContext.SaveChangesAsync();
 
             Booking newBooking = new Booking(
-                clientUserId,
                 vehicle.Id,
                 formModel.AutoServiceId!.Value,
                 scheduledAtUtc,
@@ -217,6 +266,15 @@ namespace AutoServiceBooking.Web.Services.Bookings
                 changeBooking(booking);
                 await _dbContext.SaveChangesAsync();
                 return BookingOperationResult.Ok();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return BookingOperationResult.Fail("Стан заявки вже змінився. Оновіть сторінку й перевірте її поточний статус.");
+            }
+            catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+                { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "PK_BookingMaterials" })
+            {
+                return BookingOperationResult.Fail("Матеріали для цієї заявки вже збережено. Оновіть сторінку.");
             }
             catch (Exception exception) when (exception is InvalidOperationException || exception is ArgumentException)
             {

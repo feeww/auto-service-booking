@@ -96,9 +96,6 @@ namespace AutoServiceBooking.Web.Migrations
                     b.Property<int>("AutoServiceId")
                         .HasColumnType("integer");
 
-                    b.Property<int?>("ClientUserId")
-                        .HasColumnType("integer");
-
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -158,6 +155,7 @@ namespace AutoServiceBooking.Web.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Status")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
@@ -169,11 +167,120 @@ namespace AutoServiceBooking.Web.Migrations
 
                     b.HasIndex("AutoServiceId");
 
-                    b.HasIndex("ClientUserId");
-
                     b.HasIndex("VehicleId");
 
                     b.ToTable("Bookings", (string)null);
+                });
+
+            modelBuilder.Entity("AutoServiceBooking.Web.Models.BookingMaterial", b =>
+                {
+                    b.Property<int>("BookingId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MaterialId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.HasKey("BookingId", "MaterialId");
+
+                    b.HasIndex("MaterialId");
+
+                    b.ToTable("BookingMaterials", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BookingMaterials_Quantity", "\"Quantity\" BETWEEN 0.001 AND 9999999.999");
+                        });
+                });
+
+            modelBuilder.Entity("AutoServiceBooking.Web.Models.Material", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("MaterialCategoryId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MaterialCategoryId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("Materials", (string)null);
+                });
+
+            modelBuilder.Entity("AutoServiceBooking.Web.Models.MaterialCategory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("MaterialCategories", (string)null);
+                });
+
+            modelBuilder.Entity("AutoServiceBooking.Web.Models.MaterialStockEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AdministratorId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("MaterialId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdministratorId");
+
+                    b.HasIndex("MaterialId", "CreatedAt");
+
+                    b.ToTable("MaterialStockEntries", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MaterialStockEntries_Operation", "\"Quantity\" <> 'NaN'::numeric\r\nAND ((\"Type\" = 'Receipt' AND \"Quantity\" > 0)\r\nOR (\"Type\" = 'Adjustment' AND \"Note\" IS NOT NULL AND length(btrim(\"Note\")) > 0))");
+                        });
                 });
 
             modelBuilder.Entity("AutoServiceBooking.Web.Models.Users.AppUser", b =>
@@ -299,11 +406,6 @@ namespace AutoServiceBooking.Web.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("AutoServiceBooking.Web.Models.Users.ClientUser", "ClientUser")
-                        .WithMany("Bookings")
-                        .HasForeignKey("ClientUserId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
                     b.HasOne("AutoServiceBooking.Web.Models.Vehicle", "Vehicle")
                         .WithMany("Bookings")
                         .HasForeignKey("VehicleId")
@@ -311,9 +413,56 @@ namespace AutoServiceBooking.Web.Migrations
 
                     b.Navigation("AutoService");
 
-                    b.Navigation("ClientUser");
-
                     b.Navigation("Vehicle");
+                });
+
+            modelBuilder.Entity("AutoServiceBooking.Web.Models.BookingMaterial", b =>
+                {
+                    b.HasOne("AutoServiceBooking.Web.Models.Booking", "Booking")
+                        .WithMany("BookingMaterials")
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AutoServiceBooking.Web.Models.Material", "Material")
+                        .WithMany()
+                        .HasForeignKey("MaterialId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Booking");
+
+                    b.Navigation("Material");
+                });
+
+            modelBuilder.Entity("AutoServiceBooking.Web.Models.Material", b =>
+                {
+                    b.HasOne("AutoServiceBooking.Web.Models.MaterialCategory", "MaterialCategory")
+                        .WithMany()
+                        .HasForeignKey("MaterialCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("MaterialCategory");
+                });
+
+            modelBuilder.Entity("AutoServiceBooking.Web.Models.MaterialStockEntry", b =>
+                {
+                    b.HasOne("AutoServiceBooking.Web.Models.Users.AdminUser", "Administrator")
+                        .WithMany()
+                        .HasForeignKey("AdministratorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AutoServiceBooking.Web.Models.Material", "Material")
+                        .WithMany()
+                        .HasForeignKey("MaterialId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Administrator");
+
+                    b.Navigation("Material");
                 });
 
             modelBuilder.Entity("AutoServiceBooking.Web.Models.Vehicle", b =>
@@ -332,6 +481,11 @@ namespace AutoServiceBooking.Web.Migrations
                     b.Navigation("Bookings");
                 });
 
+            modelBuilder.Entity("AutoServiceBooking.Web.Models.Booking", b =>
+                {
+                    b.Navigation("BookingMaterials");
+                });
+
             modelBuilder.Entity("AutoServiceBooking.Web.Models.Vehicle", b =>
                 {
                     b.Navigation("Bookings");
@@ -339,8 +493,6 @@ namespace AutoServiceBooking.Web.Migrations
 
             modelBuilder.Entity("AutoServiceBooking.Web.Models.Users.ClientUser", b =>
                 {
-                    b.Navigation("Bookings");
-
                     b.Navigation("Vehicles");
                 });
 #pragma warning restore 612, 618

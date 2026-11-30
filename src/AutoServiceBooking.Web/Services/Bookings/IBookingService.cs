@@ -12,7 +12,11 @@ namespace AutoServiceBooking.Web.Services.Bookings
 
         Task<BookingOperationResult> StartWorkAsync(int id);
 
-        Task<BookingOperationResult> CompleteAsync(int id, decimal finalPrice, string? adminComment);
+        Task<BookingOperationResult> CompleteAsync(
+            int id,
+            decimal finalPrice,
+            string? adminComment,
+            IReadOnlyDictionary<int, decimal>? usedMaterials = null);
 
         Task<BookingOperationResult> RescheduleAsync(int id, DateTime scheduledAt);
 

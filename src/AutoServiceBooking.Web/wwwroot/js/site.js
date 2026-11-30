@@ -11,6 +11,111 @@ const parseTimeToMinutes = (time) => {
     return hours * 60 + minutes;
 };
 
+initializeSafely('inventory form', () => {
+    const form = document.querySelector('[data-inventory-form]');
+    if (!form) {
+        return;
+    }
+
+    const material = form.querySelector('[data-inventory-material]');
+    const operation = form.querySelector('[data-inventory-operation]');
+    const quantity = form.querySelector('[data-inventory-quantity]');
+    const note = form.querySelector('[data-inventory-note]');
+
+    const updateFields = () => {
+        const selected = material.selectedOptions[0];
+        const adjustment = operation.value === 'Adjustment';
+        quantity.step = selected.dataset.step || '0.01';
+        quantity.min = adjustment ? '0' : quantity.step;
+        form.querySelector('[data-inventory-quantity-label]').textContent = adjustment ? 'Фактичний залишок' : 'Кількість';
+        form.querySelector('[data-inventory-note-label]').textContent = adjustment ? 'Причина коригування' : 'Примітка';
+        form.querySelector('[data-inventory-balance]').textContent = selected.dataset.balance ? `На складі: ${selected.dataset.balance}` : '';
+        note.required = adjustment;
+    };
+
+    material.addEventListener('change', updateFields);
+    operation.addEventListener('change', updateFields);
+    updateFields();
+});
+
+initializeSafely('booking material picker', () => {
+    document.querySelectorAll('[data-booking-materials]').forEach(details => {
+        const picker = details.querySelector('[data-material-picker]');
+        if (!picker) {
+            return;
+        }
+
+        const add = details.querySelector('[data-material-add]');
+        const selection = details.querySelector('[data-material-selection]');
+        const template = details.querySelector('[data-material-row]');
+        const count = details.querySelector('[data-material-count]');
+
+        const updateAddButton = () => {
+            add.disabled = !picker.value;
+        };
+
+        const updateCount = () => {
+            const total = selection.childElementCount;
+            count.textContent = total > 0 ? ` (${total})` : '';
+        };
+
+        picker.addEventListener('change', updateAddButton);
+        details.addEventListener('invalid', () => { details.open = true; }, true);
+        add.addEventListener('click', () => {
+            const option = picker.selectedOptions[0];
+            if (!option.value || option.disabled) {
+                return;
+            }
+
+            const row = template.content.firstElementChild.cloneNode(true);
+            const materialName = option.textContent.trim();
+            const quantity = row.querySelector('[data-material-quantity]');
+            const remove = row.querySelector('[data-material-remove]');
+            row.querySelector('[data-material-name]').textContent = materialName;
+            row.querySelector('[data-material-balance]').textContent = `Залишок: ${option.dataset.balance}`;
+            quantity.name = `materialQuantities[${option.value}]`;
+            quantity.step = option.dataset.step;
+            quantity.min = option.dataset.step;
+            quantity.max = option.dataset.max;
+            quantity.setAttribute('aria-label', `Кількість: ${materialName}`);
+            remove.setAttribute('aria-label', `Прибрати: ${materialName}`);
+            remove.addEventListener('click', () => {
+                row.remove();
+                option.disabled = false;
+                updateCount();
+                picker.focus();
+            });
+
+            option.disabled = true;
+            picker.value = '';
+            updateAddButton();
+            selection.append(row);
+            updateCount();
+            quantity.focus();
+        });
+    });
+});
+
+initializeSafely('material category form', () => {
+    const form = document.querySelector('[data-material-form]');
+    if (!form) {
+        return;
+    }
+
+    const category = form.querySelector('[data-material-category]');
+    const newCategory = form.querySelector('[data-new-material-category]');
+    const input = newCategory.querySelector('input');
+    const updateCategoryField = () => {
+        const creatingCategory = category.value === '0';
+        newCategory.classList.toggle('is-hidden', !creatingCategory);
+        input.required = creatingCategory;
+        input.disabled = !creatingCategory;
+    };
+
+    category.addEventListener('change', updateCategoryField);
+    updateCategoryField();
+});
+
 const formatMinutesAsTime = (minutes) => {
     const hours = Math.floor(minutes / 60).toString().padStart(2, '0');
     const mins = (minutes % 60).toString().padStart(2, '0');

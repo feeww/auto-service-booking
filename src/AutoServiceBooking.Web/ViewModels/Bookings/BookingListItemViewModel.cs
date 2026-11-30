@@ -40,6 +40,8 @@ namespace AutoServiceBooking.Web.ViewModels
 
         public string? AdminComment { get; set; }
 
+        public List<BookingUsedMaterialViewModel> UsedMaterials { get; set; } = new();
+
         public bool CanCancel { get; set; }
 
         public bool CanConfirm { get; set; }

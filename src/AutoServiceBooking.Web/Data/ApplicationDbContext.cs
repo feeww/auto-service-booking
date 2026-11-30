@@ -1,4 +1,4 @@
-﻿using AutoServiceBooking.Web.Models;
+using AutoServiceBooking.Web.Models;
 using AutoServiceBooking.Web.Models.Users;
 using Microsoft.EntityFrameworkCore;
 
@@ -23,6 +23,14 @@ namespace AutoServiceBooking.Web.Data
         public DbSet<Booking> Bookings { get; set; }
 
         public DbSet<BlockedDate> BlockedDates { get; set; }
+
+        public DbSet<MaterialCategory> MaterialCategories { get; set; }
+
+        public DbSet<Material> Materials { get; set; }
+
+        public DbSet<BookingMaterial> BookingMaterials { get; set; }
+
+        public DbSet<MaterialStockEntry> MaterialStockEntries { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -99,13 +107,9 @@ namespace AutoServiceBooking.Web.Data
                 entity.Property(booking => booking.EstimatedPrice).HasColumnType("numeric(10,2)");
                 entity.Property(booking => booking.EstimatedDurationMinutes);
                 entity.Property(booking => booking.AdminComment).HasMaxLength(1000);
-                entity.Property(booking => booking.Status).HasConversion<string>().HasMaxLength(30).IsRequired();
+                entity.Property(booking => booking.Status).HasConversion<string>().HasMaxLength(30).IsRequired().IsConcurrencyToken();
                 entity.Property(booking => booking.ScheduledAt).IsRequired();
 
-                entity.HasOne(booking => booking.ClientUser)
-                    .WithMany(client => client.Bookings)
-                    .HasForeignKey(booking => booking.ClientUserId)
-                    .OnDelete(DeleteBehavior.SetNull);
 
                 entity.HasOne(booking => booking.Vehicle)
                     .WithMany(vehicle => vehicle.Bookings)
@@ -129,6 +133,83 @@ namespace AutoServiceBooking.Web.Data
                 entity.Property(blockedDate => blockedDate.Date).HasColumnType("date").IsRequired();
                 entity.Property(blockedDate => blockedDate.Reason).HasMaxLength(200).IsRequired();
                 entity.Property(blockedDate => blockedDate.CreatedAt).IsRequired();
+            });
+
+            modelBuilder.Entity<MaterialCategory>(entity =>
+            {
+                entity.ToTable("MaterialCategories");
+
+                entity.HasKey(category => category.Id);
+                entity.HasIndex(category => category.Name).IsUnique();
+
+                entity.Property(category => category.Name).HasMaxLength(100).IsRequired();
+            });
+
+            modelBuilder.Entity<Material>(entity =>
+            {
+                entity.ToTable("Materials");
+
+                entity.HasKey(material => material.Id);
+                entity.HasIndex(material => new { material.MaterialCategoryId, material.Name }).IsUnique();
+
+                entity.Property(material => material.Name).HasMaxLength(100).IsRequired();
+                entity.Property(material => material.Unit).HasMaxLength(20).IsRequired();
+
+                entity.HasOne(material => material.MaterialCategory)
+                    .WithMany()
+                    .HasForeignKey(material => material.MaterialCategoryId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<BookingMaterial>(entity =>
+            {
+                entity.ToTable("BookingMaterials", table =>
+                    table.HasCheckConstraint("CK_BookingMaterials_Quantity", "\"Quantity\" BETWEEN 0.001 AND 9999999.999"));
+
+                entity.HasKey(bookingMaterial => new { bookingMaterial.BookingId, bookingMaterial.MaterialId });
+
+                entity.Property(bookingMaterial => bookingMaterial.Quantity).HasPrecision(10, 3).IsRequired();
+
+                entity.HasOne(bookingMaterial => bookingMaterial.Booking)
+                    .WithMany(booking => booking.BookingMaterials)
+                    .HasForeignKey(bookingMaterial => bookingMaterial.BookingId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(bookingMaterial => bookingMaterial.Material)
+                    .WithMany()
+                    .HasForeignKey(bookingMaterial => bookingMaterial.MaterialId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<MaterialStockEntry>(entity =>
+            {
+                entity.ToTable("MaterialStockEntries", table =>
+                    table.HasCheckConstraint(
+                        "CK_MaterialStockEntries_Operation",
+                        """
+                        "Quantity" <> 'NaN'::numeric
+                        AND (("Type" = 'Receipt' AND "Quantity" > 0)
+                        OR ("Type" = 'Adjustment' AND "Note" IS NOT NULL AND length(btrim("Note")) > 0))
+                        """));
+
+                entity.HasKey(entry => entry.Id);
+                entity.Property(entry => entry.Id).ValueGeneratedNever();
+                entity.HasIndex(entry => new { entry.MaterialId, entry.CreatedAt });
+
+                entity.Property(entry => entry.Type).HasConversion<string>().HasMaxLength(20).IsRequired();
+                entity.Property(entry => entry.Quantity).HasPrecision(18, 3).IsRequired();
+                entity.Property(entry => entry.Note).HasMaxLength(250);
+                entity.Property(entry => entry.CreatedAt).IsRequired();
+
+                entity.HasOne(entry => entry.Material)
+                    .WithMany()
+                    .HasForeignKey(entry => entry.MaterialId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(entry => entry.Administrator)
+                    .WithMany()
+                    .HasForeignKey(entry => entry.AdministratorId)
+                    .OnDelete(DeleteBehavior.Restrict);
             });
         }
     }

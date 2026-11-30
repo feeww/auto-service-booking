@@ -1,0 +1,40 @@
+name: drivefix
+
+services:
+  postgres:
+    container_name: drivefix_postgres
+    image: postgres:16
+    environment:
+      POSTGRES_DB: drivefix
+      POSTGRES_USER: drivefix
+      POSTGRES_PASSWORD: ${DRIVEFIX_DB_PASSWORD:?Set DRIVEFIX_DB_PASSWORD for the local database}
+      TZ: Europe/Kyiv
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    ports:
+      - '127.0.0.1:5432:5432'
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  app:
+    container_name: drivefix_app
+    build: .
+    image: drivefix
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: '8080'
+      Database__InitializeOnStartup: 'true'
+      Http__UseHttpsRedirection: 'false'
+      TZ: Europe/Kyiv
+      ConnectionStrings__DefaultConnection: >-
+        Host=postgres;Port=5432;Database=drivefix;Username=drivefix;Password=${DRIVEFIX_DB_PASSWORD:?Set DRIVEFIX_DB_PASSWORD for the local database}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:5087:8080'
+
+volumes:
+  db_data:

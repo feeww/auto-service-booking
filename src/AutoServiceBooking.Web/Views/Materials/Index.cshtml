@@ -1,0 +1,205 @@
+@model AutoServiceBooking.Web.ViewModels.MaterialStockPageViewModel
+@using AutoServiceBooking.Web.Validation
+@using System.Globalization
+
+@{
+    ViewData["Title"] = "Склад матеріалів";
+    var culture = CultureInfo.GetCultureInfo("uk-UA");
+}
+
+<section class="cabinet-section">
+    <div class="cabinet-header">
+        <div>
+            <p class="section-label">Адмін-панель</p>
+            <h1>Склад матеріалів</h1>
+        </div>
+        <a class="primary-link" asp-action="Create">Додати матеріал</a>
+    </div>
+
+    @if (TempData["SuccessMessage"] is string successMessage)
+    {
+        <div class="alert-message success-message" role="status">@successMessage</div>
+    }
+
+    <nav class="vehicle-tabs admin-tabs" aria-label="Адмінські розділи">
+        <a class="vehicle-tab" asp-controller="Bookings" asp-action="Admin">Заявки</a>
+        <a class="vehicle-tab" asp-controller="Bookings" asp-action="Schedule">Розклад</a>
+        <a class="vehicle-tab active" asp-action="Index" aria-current="page">Склад</a>
+    </nav>
+
+    <div class="schedule-layout inventory-layout">
+        <section class="schedule-section-card">
+            <h2>Залишки</h2>
+            <div class="inventory-table-wrap">
+                <table class="inventory-table inventory-balances">
+                    <thead>
+                        <tr>
+                            <th scope="col">Матеріал</th>
+                            <th scope="col">Надійшло</th>
+                            <th scope="col">Витрачено</th>
+                            <th scope="col">Коригування</th>
+                            <th scope="col">Залишок</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var material in Model.Materials)
+                        {
+                            <tr>
+                                <th scope="row">
+                                    <a asp-action="Index" asp-route-materialId="@material.Id" asp-fragment="history">@material.Name</a>
+                                    <small>@material.CategoryName</small>
+                                </th>
+                                <td data-label="Надійшло">@material.Received.ToString("0.###", culture) @material.Unit</td>
+                                <td data-label="Витрачено">@material.Used.ToString("0.###", culture) @material.Unit</td>
+                                <td data-label="Коригування">@material.Adjusted.ToString("+0.###;-0.###;0", culture) @material.Unit</td>
+                                <td data-label="Залишок">
+                                    <strong>@material.Balance.ToString("0.###", culture) @material.Unit</strong>
+                                    @if (material.Balance < 0)
+                                    {
+                                        <small class="validation-error">Звірте залишок</small>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <aside class="schedule-sidebar">
+            <section class="schedule-section-card">
+                <h2>Складська операція</h2>
+                <form asp-action="Save" method="post" class="inventory-form" data-inventory-form>
+                    <div asp-validation-summary="ModelOnly" class="validation-error"></div>
+                    <input asp-for="Form.RequestId" type="hidden" />
+                    <div class="form-row">
+                        <label asp-for="Form.MaterialId"></label>
+                        <select asp-for="Form.MaterialId" required data-inventory-material>
+                            <option value="">Оберіть матеріал</option>
+                            @foreach (var material in Model.Materials)
+                            {
+                                <option value="@material.Id"
+                                        data-step="@MaterialQuantity.Step(material.Unit)"
+                                        data-balance="@material.Balance.ToString("0.###", culture) @material.Unit">@material.Name, @material.Unit</option>
+                            }
+                        </select>
+                        <span asp-validation-for="Form.MaterialId" class="validation-error"></span>
+                    </div>
+                    <div class="form-row">
+                        <label asp-for="Form.Type"></label>
+                        <select asp-for="Form.Type" data-inventory-operation>
+                            <option value="Receipt">Надходження</option>
+                            <option value="Adjustment">Ввести фактичний залишок</option>
+                        </select>
+                        <span asp-validation-for="Form.Type" class="validation-error"></span>
+                    </div>
+                    <div class="form-row">
+                        <label asp-for="Form.Quantity" data-inventory-quantity-label>Кількість</label>
+                        <input asp-for="Form.Quantity" type="number" min="0" step="0.01" max="9999999.99" required data-inventory-quantity />
+                        <small data-inventory-balance></small>
+                        <span asp-validation-for="Form.Quantity" class="validation-error"></span>
+                    </div>
+                    <div class="form-row">
+                        <label asp-for="Form.Note" data-inventory-note-label>Примітка</label>
+                        <textarea asp-for="Form.Note" rows="2" maxlength="250" data-inventory-note></textarea>
+                        <span asp-validation-for="Form.Note" class="validation-error"></span>
+                    </div>
+                    <button class="action-button action-primary" type="submit">Зберегти</button>
+                </form>
+            </section>
+        </aside>
+    </div>
+
+    <section class="schedule-section-card inventory-history" id="history">
+        <h2>Історія руху</h2>
+        <form asp-action="Index" asp-fragment="history" method="get" class="booking-filter-form inventory-filters">
+            <div class="booking-filter-field">
+                <label for="history-material">Матеріал</label>
+                <select id="history-material" name="materialId">
+                    <option value="">Усі матеріали</option>
+                    @foreach (var material in Model.Materials)
+                    {
+                        <option value="@material.Id" selected="@(Model.MaterialId == material.Id)">@material.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="booking-filter-field">
+                <label for="history-kind">Операція</label>
+                <select id="history-kind" name="kind">
+                    <option value="">Усі операції</option>
+                    <option value="receipt" selected="@(Model.Kind == "receipt")">Надходження</option>
+                    <option value="usage" selected="@(Model.Kind == "usage")">Витрати</option>
+                    <option value="adjustment" selected="@(Model.Kind == "adjustment")">Коригування</option>
+                </select>
+            </div>
+            <div class="booking-filter-actions">
+                <button type="submit" class="action-button action-primary">Показати</button>
+            </div>
+        </form>
+
+        @if (Model.Movements.Count == 0)
+        {
+            <p class="inventory-empty">За цими умовами операцій немає.</p>
+        }
+        else
+        {
+            <div class="inventory-table-wrap">
+                <table class="inventory-table inventory-movements">
+                    <thead>
+                        <tr>
+                            <th scope="col">Дата й час</th>
+                            <th scope="col">Матеріал</th>
+                            <th scope="col">Операція</th>
+                            <th scope="col">Зміна залишку</th>
+                            <th scope="col">Деталі</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var movement in Model.Movements)
+                        {
+                            <tr data-movement="@movement.Kind">
+                                <td class="inventory-movement-date">@movement.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                                <th scope="row">@movement.MaterialName</th>
+                                <td class="inventory-movement-kind">@(movement.Kind == "usage" ? "Витрата" : movement.Kind == "receipt" ? "Надходження" : "Коригування")</td>
+                                <td class="inventory-movement-quantity">@movement.Quantity.ToString("+0.###;-0.###;0", culture) @movement.Unit</td>
+                                <td class="inventory-movement-details">
+                                    @if (movement.BookingId.HasValue)
+                                    {
+                                        <a asp-controller="Bookings" asp-action="Admin" asp-route-search="@($"#{movement.BookingId}")">Заявка #@movement.BookingId</a>
+                                    }
+                                    else
+                                    {
+                                        <span>@movement.AdministratorName</span>
+                                        @if (movement.Note != null)
+                                        {
+                                            <small>@movement.Note</small>
+                                        }
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        @if (Model.TotalPages > 1)
+        {
+            <div class="pagination-bar">
+                <nav class="pagination-links" aria-label="Сторінки руху матеріалів">
+                    @if (Model.Page > 1)
+                    {
+                        <a asp-action="Index" asp-route-materialId="@Model.MaterialId" asp-route-kind="@Model.Kind"
+                           asp-route-page="@(Model.Page - 1)" asp-fragment="history">Назад</a>
+                    }
+                    <span class="current-page">@Model.Page з @Model.TotalPages</span>
+                    @if (Model.Page < Model.TotalPages)
+                    {
+                        <a asp-action="Index" asp-route-materialId="@Model.MaterialId" asp-route-kind="@Model.Kind"
+                           asp-route-page="@(Model.Page + 1)" asp-fragment="history">Далі</a>
+                    }
+                </nav>
+            </div>
+        }
+    </section>
+</section>

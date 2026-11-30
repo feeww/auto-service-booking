@@ -15,7 +15,5 @@ namespace AutoServiceBooking.Web.Models.Users
         }
 
         public ICollection<Vehicle> Vehicles { get; private set; } = new List<Vehicle>();
-
-        public ICollection<Booking> Bookings { get; private set; } = new List<Booking>();
     }
 }

@@ -8,6 +8,7 @@ namespace AutoServiceBooking.Web.Data
         public static async Task SeedAsync(ApplicationDbContext dbContext)
         {
             await SeedAutoServicesAsync(dbContext);
+            await SeedMaterialsAsync(dbContext);
         }
 
         private static async Task SeedAutoServicesAsync(ApplicationDbContext dbContext)
@@ -71,6 +72,31 @@ namespace AutoServiceBooking.Web.Data
                     dbContext.AutoServices.Add(service);
                 }
             }
+
+            await dbContext.SaveChangesAsync();
+        }
+
+        private static async Task SeedMaterialsAsync(ApplicationDbContext dbContext)
+        {
+            if (await dbContext.Materials.AnyAsync())
+            {
+                return;
+            }
+
+            MaterialCategory oils = await dbContext.MaterialCategories.SingleOrDefaultAsync(category => category.Name == "Оливи")
+                ?? new MaterialCategory("Оливи");
+            MaterialCategory filters = await dbContext.MaterialCategories.SingleOrDefaultAsync(category => category.Name == "Фільтри")
+                ?? new MaterialCategory("Фільтри");
+            MaterialCategory fluids = await dbContext.MaterialCategories.SingleOrDefaultAsync(category => category.Name == "Технічні рідини")
+                ?? new MaterialCategory("Технічні рідини");
+
+            dbContext.Materials.AddRange(
+                new Material(oils, "Моторна олива 5W-30", "л"),
+                new Material(oils, "Моторна олива 5W-40", "л"),
+                new Material(filters, "Масляний фільтр", "шт."),
+                new Material(filters, "Повітряний фільтр", "шт."),
+                new Material(fluids, "Гальмівна рідина", "л"),
+                new Material(fluids, "Антифриз", "л"));
 
             await dbContext.SaveChangesAsync();
         }
