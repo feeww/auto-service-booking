@@ -34,5 +34,12 @@ namespace AutoServiceBooking.Web.Models
         public string Name { get; private set; } = string.Empty;
 
         public string Unit { get; private set; } = string.Empty;
+
+        public bool IsDeleted { get; private set; }
+
+        public void MarkDeleted()
+        {
+            IsDeleted = true;
+        }
     }
 }

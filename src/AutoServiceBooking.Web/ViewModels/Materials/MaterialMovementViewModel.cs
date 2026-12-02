@@ -10,6 +10,8 @@ namespace AutoServiceBooking.Web.ViewModels
 
         public string MaterialName { get; set; } = string.Empty;
 
+        public bool IsMaterialDeleted { get; set; }
+
         public string Unit { get; set; } = string.Empty;
 
         public string Kind { get; set; } = string.Empty;

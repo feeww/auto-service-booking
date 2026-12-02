@@ -8,6 +8,14 @@ namespace AutoServiceBooking.Web.ViewModels
 
         public bool IsSelected { get; set; }
 
+        public bool IsToday { get; set; }
+
+        public bool IsPast { get; set; }
+
+        public bool IsSunday { get; set; }
+
+        public bool IsCurrentMonth { get; set; }
+
         public bool IsBlocked { get; set; }
 
         public string? BlockReason { get; set; }

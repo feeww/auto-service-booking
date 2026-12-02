@@ -1,0 +1,18 @@
+@using AutoServiceBooking.Web.Data
+@using Microsoft.EntityFrameworkCore
+@inject ApplicationDbContext DbContext
+
+@{
+    var currentController = ViewContext.RouteData.Values["controller"] as string;
+    var currentAction = ViewContext.RouteData.Values["action"] as string;
+    var bookingsActive = currentController == "Bookings" && currentAction == "Admin";
+    var scheduleActive = currentController == "Bookings" && currentAction == "Schedule";
+    var materialsActive = currentController == "Materials";
+    var bookingCount = await DbContext.Bookings.CountAsync(Context.RequestAborted);
+}
+
+<nav class="vehicle-tabs admin-tabs" aria-label="Адмінські розділи">
+    <a class="vehicle-tab @(bookingsActive ? "active" : null)" asp-controller="Bookings" asp-action="Admin" aria-current="@(bookingsActive ? "page" : null)">Заявки <span>@bookingCount</span></a>
+    <a class="vehicle-tab @(scheduleActive ? "active" : null)" asp-controller="Bookings" asp-action="Schedule" aria-current="@(scheduleActive ? "page" : null)">Розклад</a>
+    <a class="vehicle-tab @(materialsActive ? "active" : null)" asp-controller="Materials" asp-action="Index" aria-current="@(materialsActive ? "page" : null)">Склад</a>
+</nav>

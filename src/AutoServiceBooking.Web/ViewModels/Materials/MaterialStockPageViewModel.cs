@@ -6,6 +6,8 @@ namespace AutoServiceBooking.Web.ViewModels
 
         public List<MaterialStockItemViewModel> Materials { get; set; } = new();
 
+        public List<MaterialFilterOptionViewModel> HistoryMaterials { get; set; } = new();
+
         public List<MaterialMovementViewModel> Movements { get; set; } = new();
 
         public int? MaterialId { get; set; }

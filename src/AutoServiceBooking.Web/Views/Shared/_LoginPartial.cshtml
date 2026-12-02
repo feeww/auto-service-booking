@@ -4,45 +4,51 @@
 @inject ApplicationDbContext DbContext
 
 @{
-    int pendingBookingsCount = 0;
-
-    if (User.Identity?.IsAuthenticated == true && User.IsInRole("Admin"))
-    {
-        pendingBookingsCount = await DbContext.Bookings.CountAsync(booking => booking.Status == BookingStatus.Pending);
-    }
+    var isAuthenticated = User.Identity?.IsAuthenticated == true;
+    var isAdmin = isAuthenticated && User.IsInRole("Admin");
+    var pendingBookingsCount = isAdmin
+        ? await DbContext.Bookings.CountAsync(booking => booking.Status == BookingStatus.Pending, Context.RequestAborted)
+        : 0;
 }
 
-<ul class="login-menu">
-@if (User.Identity?.IsAuthenticated == true)
-{
-    <li>
-        <span class="user-greeting">Вітаю, <strong>@User.Identity?.Name</strong>!</span>
-    </li>
-    <li class="account-menu-item">
-        <details class="account-dropdown">
-            <summary>
-                <i class="ph ph-squares-four" aria-hidden="true"></i>
-                <span>Кабінет</span>
-                @if (pendingBookingsCount > 0)
-                {
-                    <span class="nav-notification-badge">@pendingBookingsCount</span>
-                }
-            </summary>
+<div class="login-menu">
+    @if (!isAuthenticated)
+    {
+        <div class="guest-auth-links">
+            <a class="auth-link auth-register" asp-controller="Account" asp-action="Register">Реєстрація</a>
+            <a class="auth-link auth-login" asp-controller="Account" asp-action="Login">Вхід</a>
+        </div>
+    }
 
-            <div class="account-dropdown-panel">
+    <details class="account-dropdown @(isAuthenticated ? null : "guest-dropdown")" data-account-dropdown>
+        <summary>
+            <svg class="account-menu-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <path d="M3 5h14M3 10h14M3 15h14" stroke-linecap="round" />
+            </svg>
+            <span>@(isAuthenticated ? "Кабінет" : "Меню")</span>
+            @if (pendingBookingsCount > 0)
+            {
+                <span class="nav-notification-badge" aria-label="Заявки в очікуванні: @pendingBookingsCount">@pendingBookingsCount</span>
+            }
+        </summary>
+
+        <div class="account-dropdown-panel">
+            @if (isAuthenticated)
+            {
+                <p class="user-greeting">@User.Identity?.Name</p>
                 <a asp-controller="Account" asp-action="Profile">
                     <i class="ph ph-user-circle" aria-hidden="true"></i>
                     <span>Профіль</span>
                 </a>
 
-                @if (User.IsInRole("Admin"))
+                @if (isAdmin)
                 {
                     <a asp-controller="Bookings" asp-action="Admin">
                         <i class="ph ph-clipboard-text" aria-hidden="true"></i>
                         <span>Заявки</span>
                         @if (pendingBookingsCount > 0)
                         {
-                            <span class="menu-notification-badge">@pendingBookingsCount</span>
+                            <span class="menu-notification-badge" aria-label="В очікуванні: @pendingBookingsCount">@pendingBookingsCount</span>
                         }
                     </a>
                     <a asp-controller="Bookings" asp-action="Schedule">
@@ -51,7 +57,7 @@
                     </a>
                     <a asp-controller="AutoServices" asp-action="Index">
                         <i class="ph ph-wrench" aria-hidden="true"></i>
-                        <span>Послуги</span>
+                        <span>Каталог послуг</span>
                     </a>
                     <a asp-controller="Materials" asp-action="Index">
                         <i class="ph ph-package" aria-hidden="true"></i>
@@ -69,25 +75,26 @@
                         <span>Мої авто</span>
                     </a>
                 }
+            }
+            else
+            {
+                <a asp-controller="Account" asp-action="Login">Вхід</a>
+                <a asp-controller="Account" asp-action="Register">Реєстрація</a>
+            }
+
+            <div class="mobile-site-links">
+                <partial name="_PublicNavigationLinks" />
             </div>
-        </details>
-    </li>
-    <li>
-        <form asp-controller="Account" asp-action="Logout" method="post">
-            <button type="submit" class="logout-button">
-                <i class="ph ph-sign-out" aria-hidden="true"></i>
-                <span>Вийти</span>
-            </button>
-        </form>
-    </li>
-}
-else
-{
-    <li>
-        <a class="auth-link auth-register" asp-controller="Account" asp-action="Register">Реєстрація</a>
-    </li>
-    <li>
-        <a class="auth-link auth-login" asp-controller="Account" asp-action="Login">Вхід</a>
-    </li>
-}
-</ul>
+
+            @if (isAuthenticated)
+            {
+                <form class="account-logout-form" asp-controller="Account" asp-action="Logout" method="post">
+                    <button type="submit" class="logout-button">
+                        <i class="ph ph-sign-out" aria-hidden="true"></i>
+                        <span>Вийти</span>
+                    </button>
+                </form>
+            }
+        </div>
+    </details>
+</div>

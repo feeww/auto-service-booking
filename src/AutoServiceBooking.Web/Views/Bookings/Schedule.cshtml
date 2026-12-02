@@ -1,7 +1,49 @@
 @model AutoServiceBooking.Web.ViewModels.SchedulePageViewModel
+@using System.Globalization
 
 @{
     ViewData["Title"] = "Розклад сервісу";
+    var culture = CultureInfo.GetCultureInfo("uk-UA");
+    string? routeView = Model.IsMonthView ? "month" : null;
+
+    string FormatBookingCount(int count)
+    {
+        int lastTwoDigits = count % 100;
+        int lastDigit = count % 10;
+        string word = lastTwoDigits is >= 11 and <= 14
+            ? "записів"
+            : lastDigit == 1
+                ? "запис"
+                : lastDigit is >= 2 and <= 4
+                    ? "записи"
+                    : "записів";
+
+        return $"{count} {word}";
+    }
+
+    string FormatWeekRange(DateTime from, DateTime to)
+    {
+        if (from.Year == to.Year && from.Month == to.Month)
+        {
+            return $"{from.Day} – {to.ToString("d MMMM yyyy", culture)}";
+        }
+
+        if (from.Year == to.Year)
+        {
+            return $"{from.ToString("d MMMM", culture)} – {to.ToString("d MMMM yyyy", culture)}";
+        }
+
+        return $"{from.ToString("d MMMM yyyy", culture)} – {to.ToString("d MMMM yyyy", culture)}";
+    }
+
+    string FormatMonthTitle(DateTime date)
+    {
+        string monthName = culture.DateTimeFormat.GetMonthName(date.Month);
+        string capitalized = string.IsNullOrEmpty(monthName)
+            ? monthName
+            : char.ToUpper(monthName[0], culture) + monthName[1..];
+        return $"{capitalized} {date.Year}";
+    }
 }
 
 <section class="cabinet-section">
@@ -9,9 +51,10 @@
         <div>
             <p class="section-label">Адмін-панель</p>
             <h1>Розклад сервісу</h1>
-            <p>Переглядайте записи по днях і закривайте дати, коли сервіс не приймає нові заявки.</p>
         </div>
     </div>
+
+    <partial name="_AdminTabs" />
 
     @if (TempData["SuccessMessage"] is string successMessage)
     {
@@ -23,44 +66,232 @@
         <div class="alert-message error-message">@errorMessage</div>
     }
 
-    <nav class="vehicle-tabs admin-tabs" aria-label="Адмінські розділи">
-        <a class="vehicle-tab" asp-action="Admin">Заявки</a>
-        <a class="vehicle-tab active" asp-action="Schedule">Розклад</a>
-        <a class="vehicle-tab" asp-controller="Materials" asp-action="Index">Склад</a>
-    </nav>
-
     <div class="schedule-layout">
         <div class="schedule-main">
-            <div class="schedule-days-grid">
-                @foreach (var day in Model.Days)
-                {
-                    <a class="schedule-day-card @(day.IsSelected ? "active" : string.Empty) @(day.IsBlocked ? "blocked" : string.Empty)"
-                       asp-action="Schedule"
-                       asp-route-date="@day.Date.ToString("yyyy-MM-dd")">
-                        <span class="schedule-day-week">@day.Date.ToString("ddd")</span>
-                        <strong>@day.Date.ToString("dd.MM")</strong>
-                        <span>@day.BookingCount записів</span>
-                        @if (day.IsBlocked)
+            <div class="schedule-week-toolbar">
+                <div class="schedule-week-summary">
+                    <div class="schedule-week-meta">
+                        <span class="schedule-week-pill @(Model.IsCurrentPeriod ? "is-current" : string.Empty)">
+                            @if (Model.IsMonthView)
+                            {
+                                @(Model.IsCurrentPeriod ? "Поточний місяць" : "Обраний місяць")
+                            }
+                            else
+                            {
+                                @(Model.IsCurrentPeriod ? "Поточний тиждень" : "Обраний тиждень")
+                            }
+                        </span>
+                        <span class="schedule-week-total">
+                            @FormatBookingCount(Model.TotalPeriodBookings) @(Model.IsMonthView ? "за місяць" : "за тиждень")
+                        </span>
+                    </div>
+                    <h2>@(Model.IsMonthView ? FormatMonthTitle(Model.SelectedDate) : FormatWeekRange(Model.FromDate, Model.ToDate))</h2>
+                </div>
+
+                <div class="schedule-toolbar-controls">
+                    <div class="schedule-view-switch" role="group" aria-label="Режим відображення розкладу">
+                        <a class="schedule-view-option @(!Model.IsMonthView ? "active" : string.Empty)"
+                           asp-action="Schedule"
+                           asp-route-date="@Model.SelectedDate.ToString("yyyy-MM-dd")"
+                           asp-route-view="week"
+                           aria-current="@(!Model.IsMonthView ? "true" : null)">Тиждень</a>
+                        <a class="schedule-view-option @(Model.IsMonthView ? "active" : string.Empty)"
+                           asp-action="Schedule"
+                           asp-route-date="@Model.SelectedDate.ToString("yyyy-MM-dd")"
+                           asp-route-view="month"
+                           aria-current="@(Model.IsMonthView ? "true" : null)">Місяць</a>
+                    </div>
+
+                    <nav class="schedule-week-nav" aria-label="@(Model.IsMonthView ? "Навігація по місяцях" : "Навігація по тижнях")">
+                        <a class="schedule-nav-button"
+                           asp-action="Schedule"
+                           asp-route-date="@Model.PreviousPeriodDate.ToString("yyyy-MM-dd")"
+                           asp-route-view="@routeView"
+                           aria-label="@(Model.IsMonthView ? "Попередній місяць" : "Попередній тиждень")">
+                            <i class="ph ph-caret-left" aria-hidden="true"></i>
+                            <span>Попередній</span>
+                        </a>
+
+                        @if (Model.IsSelectedDateToday)
                         {
-                            <em title="@day.BlockReason">Закрито</em>
+                            <span class="schedule-nav-button is-current" aria-current="date">Сьогодні</span>
                         }
-                    </a>
-                }
+                        else
+                        {
+                            <a class="schedule-nav-button"
+                               asp-action="Schedule"
+                               asp-route-date="@Model.Today.ToString("yyyy-MM-dd")"
+                               asp-route-view="@routeView">Сьогодні</a>
+                        }
+
+                        <a class="schedule-nav-button"
+                           asp-action="Schedule"
+                           asp-route-date="@Model.NextPeriodDate.ToString("yyyy-MM-dd")"
+                           asp-route-view="@routeView"
+                           aria-label="@(Model.IsMonthView ? "Наступний місяць" : "Наступний тиждень")">
+                            <span>Наступний</span>
+                            <i class="ph ph-caret-right" aria-hidden="true"></i>
+                        </a>
+                    </nav>
+                </div>
             </div>
+
+            @if (Model.IsMonthView)
+            {
+                <div class="schedule-month-card">
+                    <div class="schedule-month-weekdays" aria-hidden="true">
+                        @foreach (var weekday in Model.Days.Take(7))
+                        {
+                            <span class="@(weekday.IsSunday ? "is-weekend" : string.Empty)">
+                                @culture.DateTimeFormat.GetAbbreviatedDayName(weekday.Date.DayOfWeek)
+                            </span>
+                        }
+                    </div>
+
+                    <div class="schedule-month-grid" role="group" aria-label="Дні обраного місяця">
+                        @foreach (var day in Model.Days)
+                        {
+                            var cellClasses = new List<string> { "schedule-month-cell" };
+                            if (day.IsSelected) cellClasses.Add("active");
+                            if (day.IsToday) cellClasses.Add("today");
+                            if (day.IsPast) cellClasses.Add("past");
+                            if (day.IsSunday) cellClasses.Add("weekend");
+                            if (!day.IsCurrentMonth) cellClasses.Add("outside");
+                            if (day.IsBlocked) cellClasses.Add("blocked");
+
+                            string dayLabel = $"{day.Date:dd.MM.yyyy}, {FormatBookingCount(day.BookingCount)}";
+                            if (day.IsBlocked)
+                            {
+                                dayLabel += ", закрито";
+                            }
+                            else if (day.IsSunday)
+                            {
+                                dayLabel += ", вихідний";
+                            }
+
+                            <a class="@string.Join(" ", cellClasses)"
+                               aria-current="@(day.IsSelected ? "date" : null)"
+                               aria-label="@dayLabel"
+                               asp-action="Schedule"
+                               asp-route-date="@day.Date.ToString("yyyy-MM-dd")"
+                               asp-route-view="month">
+                                <div class="schedule-month-cell-top">
+                                    <strong class="schedule-month-day">@day.Date.Day</strong>
+                                    @if (day.IsToday)
+                                    {
+                                        <span class="schedule-today-chip schedule-month-today-chip">Сьогодні</span>
+                                    }
+                                </div>
+
+                                <div class="schedule-month-cell-meta">
+                                    @if (day.BookingCount > 0)
+                                    {
+                                        <span class="schedule-month-booking-pill">@FormatBookingCount(day.BookingCount)</span>
+                                    }
+                                    @if (day.IsBlocked)
+                                    {
+                                        <em class="schedule-day-badge is-blocked" title="@day.BlockReason">Закрито</em>
+                                    }
+                                    else if (day.IsSunday && day.IsCurrentMonth && day.BookingCount == 0)
+                                    {
+                                        <em class="schedule-day-badge is-weekend">Вихідний</em>
+                                    }
+                                </div>
+
+                                <div class="schedule-month-compact-meta" aria-hidden="true">
+                                    @if (day.BookingCount > 0)
+                                    {
+                                        <span class="schedule-month-mobile-count">@day.BookingCount</span>
+                                    }
+                                    else if (day.IsBlocked)
+                                    {
+                                        <span class="schedule-month-mobile-dot is-blocked"></span>
+                                    }
+                                    else if (day.IsToday)
+                                    {
+                                        <span class="schedule-month-mobile-dot is-today"></span>
+                                    }
+                                </div>
+                            </a>
+                        }
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="schedule-days-grid" role="group" aria-label="Дні обраного тижня">
+                    @foreach (var day in Model.Days)
+                    {
+                        var cardClasses = new List<string> { "schedule-day-card" };
+                        if (day.IsSelected) cardClasses.Add("active");
+                        if (day.IsToday) cardClasses.Add("today");
+                        if (day.IsPast) cardClasses.Add("past");
+                        if (day.IsSunday) cardClasses.Add("weekend");
+                        if (day.IsBlocked) cardClasses.Add("blocked");
+
+                        <a class="@string.Join(" ", cardClasses)"
+                           aria-current="@(day.IsSelected ? "date" : null)"
+                           asp-action="Schedule"
+                           asp-route-date="@day.Date.ToString("yyyy-MM-dd")">
+                            <div class="schedule-day-top">
+                                <span class="schedule-day-week">@culture.DateTimeFormat.GetAbbreviatedDayName(day.Date.DayOfWeek)</span>
+                                @if (day.IsToday)
+                                {
+                                    <span class="schedule-today-chip">Сьогодні</span>
+                                }
+                            </div>
+                            <strong class="schedule-day-number">@day.Date.ToString("dd.MM")</strong>
+                            <span class="schedule-day-count @(day.BookingCount > 0 ? "has-bookings" : string.Empty)">@FormatBookingCount(day.BookingCount)</span>
+                            @if (day.IsBlocked)
+                            {
+                                <em class="schedule-day-badge is-blocked" title="@day.BlockReason">Закрито</em>
+                            }
+                            else if (day.IsSunday)
+                            {
+                                <em class="schedule-day-badge is-weekend">Вихідний</em>
+                            }
+                        </a>
+                    }
+                </div>
+            }
 
             <section class="schedule-section-card">
                 <div class="schedule-section-heading">
                     <div>
-                        <p class="section-label">@Model.SelectedDate.ToString("dd.MM.yyyy")</p>
+                        <p class="section-label">@Model.SelectedDate.ToString("dd.MM.yyyy · dddd", culture)</p>
                         <h2>Записи на обрану дату</h2>
+                    </div>
+                    <div class="schedule-selected-badges">
+                        <span class="schedule-count-pill">@FormatBookingCount(Model.Bookings.Count)</span>
+                        @if (Model.IsSelectedDateBlocked)
+                        {
+                            <span class="schedule-status-pill is-blocked" title="@Model.SelectedBlockReason">Закрито</span>
+                        }
+                        else if (Model.IsSelectedDateSunday)
+                        {
+                            <span class="schedule-status-pill is-weekend">Вихідний</span>
+                        }
                     </div>
                 </div>
 
                 @if (!Model.Bookings.Any())
                 {
                     <div class="empty-state compact-empty-state">
-                        <h2>Записів немає</h2>
-                        <p>На цю дату клієнти ще не створювали заявки.</p>
+                        @if (Model.IsSelectedDateBlocked)
+                        {
+                            <h2>Дату закрито</h2>
+                            <p>Причина: @Model.SelectedBlockReason</p>
+                        }
+                        else if (Model.IsSelectedDateSunday)
+                        {
+                            <h2>Вихідний день</h2>
+                            <p>У неділю сервіс не приймає нові записи.</p>
+                        }
+                        else
+                        {
+                            <h2>Записів немає</h2>
+                            <p>На обрану дату запланованих візитів поки немає.</p>
+                        }
                     </div>
                 }
                 else
@@ -90,12 +321,13 @@
         <aside class="schedule-sidebar">
             <section class="schedule-section-card">
                 <h2>Заблокувати дату</h2>
-                <p class="schedule-help-text">Клієнти не зможуть створити новий запис на закритий день. Поточні заявки не скасовуються автоматично.</p>
+                <p class="schedule-help-text">Наявні заявки на цю дату залишаться в розкладі.</p>
 
                 <form class="schedule-block-form" asp-action="BlockDate" method="post">
+                    <input type="hidden" name="view" value="@Model.ViewMode" />
                     <div class="form-row">
                         <label for="Date">Дата</label>
-                        <input id="Date" name="Date" type="date" value="@Model.NewBlockedDate.Date.ToString("yyyy-MM-dd")" min="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                        <input id="Date" name="Date" type="date" value="@Model.NewBlockedDate.Date.ToString("yyyy-MM-dd")" min="@Model.Today.ToString("yyyy-MM-dd")" max="@Model.MaxDate.ToString("yyyy-MM-dd")" required />
                     </div>
 
                     <div class="form-row">
@@ -121,11 +353,17 @@
                         {
                             <article class="blocked-date-card">
                                 <div>
-                                    <strong>@blockedDate.Date.ToString("dd.MM.yyyy")</strong>
+                                    <a class="blocked-date-link"
+                                       asp-action="Schedule"
+                                       asp-route-date="@blockedDate.Date.ToString("yyyy-MM-dd")"
+                                       asp-route-view="@routeView">
+                                        <strong>@blockedDate.Date.ToString("dd.MM.yyyy")</strong>
+                                    </a>
                                     <p>@blockedDate.Reason</p>
                                 </div>
                                 <form asp-action="UnblockDate" method="post">
                                     <input type="hidden" name="id" value="@blockedDate.Id" />
+                                    <input type="hidden" name="view" value="@Model.ViewMode" />
                                     <button class="link-action-button" type="submit">Відкрити</button>
                                 </form>
                             </article>

@@ -22,7 +22,7 @@ namespace AutoServiceBooking.Web.Services.Materials
             // Every stock writer takes these locks in the same order before reading balances.
             return _dbContext.Materials
                 .FromSql($"""
-                    SELECT * FROM "Materials" WHERE "Id" = ANY ({materialIds}) ORDER BY "Id" FOR UPDATE
+                    SELECT * FROM "Materials" WHERE "Id" = ANY ({materialIds}) AND NOT "IsDeleted" ORDER BY "Id" FOR UPDATE
                     """)
                 .AsNoTracking()
                 .ToListAsync();
@@ -30,7 +30,7 @@ namespace AutoServiceBooking.Web.Services.Materials
 
         public Task<List<MaterialStockItemViewModel>> GetStockAsync(int[]? materialIds = null)
         {
-            IQueryable<Material> materials = _dbContext.Materials;
+            IQueryable<Material> materials = _dbContext.Materials.Where(material => !material.IsDeleted);
 
             if (materialIds != null)
             {
@@ -57,6 +57,67 @@ namespace AutoServiceBooking.Web.Services.Materials
                         .Sum(bookingMaterial => (decimal?)bookingMaterial.Quantity) ?? 0
                 })
                 .ToListAsync();
+        }
+
+        public Task<MaterialDeleteViewModel?> GetDeleteInfoAsync(int id)
+        {
+            return _dbContext.Materials
+                .Where(material => material.Id == id && !material.IsDeleted)
+                .Select(material => new MaterialDeleteViewModel
+                {
+                    Id = material.Id,
+                    CategoryName = material.MaterialCategory.Name,
+                    Name = material.Name,
+                    Unit = material.Unit,
+                    Received = _dbContext.MaterialStockEntries
+                        .Where(entry => entry.MaterialId == material.Id && entry.Type == MaterialStockEntryType.Receipt)
+                        .Sum(entry => (decimal?)entry.Quantity) ?? 0,
+                    Adjusted = _dbContext.MaterialStockEntries
+                        .Where(entry => entry.MaterialId == material.Id && entry.Type == MaterialStockEntryType.Adjustment)
+                        .Sum(entry => (decimal?)entry.Quantity) ?? 0,
+                    Used = _dbContext.BookingMaterials
+                        .Where(bookingMaterial => bookingMaterial.MaterialId == material.Id)
+                        .Sum(bookingMaterial => (decimal?)bookingMaterial.Quantity) ?? 0,
+                    StockEntriesCount = _dbContext.MaterialStockEntries
+                        .Count(entry => entry.MaterialId == material.Id),
+                    BookingMaterialsCount = _dbContext.BookingMaterials
+                        .Count(bookingMaterial => bookingMaterial.MaterialId == material.Id)
+                })
+                .SingleOrDefaultAsync();
+        }
+
+        public async Task<(bool NotFound, string? MaterialName)> DeleteAsync(int id)
+        {
+            await using var transaction = await _dbContext.Database.BeginTransactionAsync();
+
+            Material? material = await _dbContext.Materials
+                .FromSql($"""
+                    SELECT * FROM "Materials" WHERE "Id" = {id} AND NOT "IsDeleted" FOR UPDATE
+                    """)
+                .SingleOrDefaultAsync();
+
+            if (material == null)
+            {
+                return (true, null);
+            }
+
+            string materialName = material.Name;
+            bool hasHistory = await _dbContext.MaterialStockEntries.AnyAsync(entry => entry.MaterialId == id)
+                || await _dbContext.BookingMaterials.AnyAsync(bookingMaterial => bookingMaterial.MaterialId == id);
+
+            if (hasHistory)
+            {
+                material.MarkDeleted();
+            }
+            else
+            {
+                _dbContext.Materials.Remove(material);
+            }
+
+            await _dbContext.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            return (false, materialName);
         }
 
         public async Task<(string? Error, bool AlreadyRecorded)> RecordAsync(
@@ -121,6 +182,7 @@ namespace AutoServiceBooking.Web.Services.Materials
                 BookingId = null,
                 MaterialId = entry.MaterialId,
                 MaterialName = entry.Material.Name,
+                IsMaterialDeleted = entry.Material.IsDeleted,
                 Unit = entry.Material.Unit,
                 Kind = entry.Type == MaterialStockEntryType.Receipt ? "receipt" : "adjustment",
                 Quantity = entry.Quantity,
@@ -135,6 +197,7 @@ namespace AutoServiceBooking.Web.Services.Materials
                 BookingId = bookingMaterial.BookingId,
                 MaterialId = bookingMaterial.MaterialId,
                 MaterialName = bookingMaterial.Material.Name,
+                IsMaterialDeleted = bookingMaterial.Material.IsDeleted,
                 Unit = bookingMaterial.Material.Unit,
                 Kind = "usage",
                 Quantity = -bookingMaterial.Quantity,
@@ -163,10 +226,32 @@ namespace AutoServiceBooking.Web.Services.Materials
             int totalPages = (int)Math.Ceiling(total / (double)HistoryPageSize);
             int currentPage = Math.Clamp(page, 1, Math.Max(totalPages, 1));
 
+            List<MaterialStockItemViewModel> activeMaterials = await GetStockAsync();
+
+            if (form.MaterialId > 0 && activeMaterials.All(material => material.Id != form.MaterialId))
+            {
+                form.MaterialId = 0;
+            }
+
+            List<MaterialFilterOptionViewModel> historyMaterials = await _dbContext.Materials
+                .Where(material => !material.IsDeleted ||
+                    _dbContext.MaterialStockEntries.Any(entry => entry.MaterialId == material.Id) ||
+                    _dbContext.BookingMaterials.Any(bookingMaterial => bookingMaterial.MaterialId == material.Id))
+                .OrderBy(material => material.IsDeleted)
+                .ThenBy(material => material.Name)
+                .Select(material => new MaterialFilterOptionViewModel
+                {
+                    Id = material.Id,
+                    Name = material.Name,
+                    IsDeleted = material.IsDeleted
+                })
+                .ToListAsync();
+
             return new MaterialStockPageViewModel
             {
                 Form = form,
-                Materials = await GetStockAsync(),
+                Materials = activeMaterials,
+                HistoryMaterials = historyMaterials,
                 Movements = await movements
                     .OrderByDescending(movement => movement.CreatedAt)
                     .ThenByDescending(movement => movement.EntryId)

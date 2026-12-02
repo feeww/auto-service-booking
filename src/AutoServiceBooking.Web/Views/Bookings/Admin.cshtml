@@ -11,9 +11,10 @@
         <div>
             <p class="section-label">Адмін-панель</p>
             <h1>Заявки клієнтів</h1>
-            <p>Підтверджуйте записи, переводьте роботи в процес і завершуйте їх з фінальною ціною.</p>
         </div>
     </div>
+
+    <partial name="_AdminTabs" />
 
     @if (TempData["SuccessMessage"] is string successMessage)
     {
@@ -24,12 +25,6 @@
     {
         <div class="alert-message error-message">@errorMessage</div>
     }
-
-    <nav class="vehicle-tabs admin-tabs" aria-label="Адмінські розділи">
-        <a class="vehicle-tab active" asp-action="Admin">Заявки <span>@Model.TotalItems</span></a>
-        <a class="vehicle-tab" asp-action="Schedule">Розклад</a>
-        <a class="vehicle-tab" asp-controller="Materials" asp-action="Index">Склад</a>
-    </nav>
 
     <form class="booking-filter-form" method="get">
         <div class="booking-filter-field">

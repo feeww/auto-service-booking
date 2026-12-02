@@ -1,0 +1,48 @@
+@model AutoServiceBooking.Web.ViewModels.MaterialDeleteViewModel
+@using System.Globalization
+
+@{
+    ViewData["Title"] = "Видалити матеріал";
+    var culture = CultureInfo.GetCultureInfo("uk-UA");
+}
+
+<section class="auth-section cabinet-form-section">
+    <h1>Видалити матеріал</h1>
+
+    <div class="form-wrapper delete-card">
+        <p>
+            Ви дійсно хочете видалити матеріал <strong>@Model.Name</strong> зі складу?
+        </p>
+
+        <div class="delete-summary">
+            <strong>@Model.Name</strong>
+            <span>Категорія: @Model.CategoryName</span>
+            <span>Поточний залишок: @Model.Balance.ToString("0.###", culture) @Model.Unit</span>
+            @if (Model.HasHistory)
+            {
+                <span>Складських операцій: @Model.StockEntriesCount · Списань у заявках: @Model.BookingMaterialsCount</span>
+            }
+        </div>
+
+        @if (Model.Balance > 0 || Model.HasHistory)
+        {
+            <div class="alert-message warning-message">
+                @if (Model.Balance > 0)
+                {
+                    <div>На складі ще обліковується залишок (@Model.Balance.ToString("0.###", culture) @Model.Unit).</div>
+                }
+                @if (Model.HasHistory)
+                {
+                    <div>Матеріал зникне зі списку активних позицій і не буде доступний для нових операцій чи списань, але історія руху та дані в заявках збережуться.</div>
+                }
+            </div>
+        }
+
+        <form asp-action="Delete" asp-route-id="@Model.Id" method="post">
+            <div class="form-actions">
+                <button class="primary-button danger-button" type="submit">Так, видалити</button>
+                <a class="secondary-link" asp-action="Index">Скасувати</a>
+            </div>
+        </form>
+    </div>
+</section>

@@ -131,6 +131,33 @@ const isSunday = (dateValue) => {
     return new Date(year, month - 1, day).getDay() === 0;
 };
 
+initializeSafely('account dropdown', () => {
+    const dropdown = document.querySelector('[data-account-dropdown]');
+    if (!dropdown) {
+        return;
+    }
+
+    const summary = dropdown.querySelector('summary');
+    document.addEventListener('click', (event) => {
+        if (!dropdown.contains(event.target) || event.target.closest('[data-nav-link]')) {
+            dropdown.open = false;
+        }
+    });
+
+    dropdown.addEventListener('focusout', (event) => {
+        if (event.relatedTarget && !dropdown.contains(event.relatedTarget)) {
+            dropdown.open = false;
+        }
+    });
+
+    dropdown.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && dropdown.open) {
+            dropdown.open = false;
+            summary.focus();
+        }
+    });
+});
+
 initializeSafely('navigation links', () => {
     const navLinks = Array.from(document.querySelectorAll('[data-nav-link]'));
     const sections = navLinks

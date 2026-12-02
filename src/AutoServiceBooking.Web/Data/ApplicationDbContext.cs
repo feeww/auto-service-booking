@@ -164,10 +164,13 @@ namespace AutoServiceBooking.Web.Data
                 entity.ToTable("Materials");
 
                 entity.HasKey(material => material.Id);
-                entity.HasIndex(material => new { material.MaterialCategoryId, material.Name }).IsUnique();
+                entity.HasIndex(material => new { material.MaterialCategoryId, material.Name })
+                    .IsUnique()
+                    .HasFilter("\"IsDeleted\" = false");
 
                 entity.Property(material => material.Name).HasMaxLength(100).IsRequired();
                 entity.Property(material => material.Unit).HasMaxLength(20).IsRequired();
+                entity.Property(material => material.IsDeleted).IsRequired().HasDefaultValue(false);
 
                 entity.HasOne(material => material.MaterialCategory)
                     .WithMany()

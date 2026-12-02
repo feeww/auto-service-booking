@@ -216,6 +216,11 @@ namespace AutoServiceBooking.Web.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<int>("MaterialCategoryId")
                         .HasColumnType("integer");
 
@@ -232,7 +237,8 @@ namespace AutoServiceBooking.Web.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("MaterialCategoryId", "Name")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
 
                     b.ToTable("Materials", (string)null);
                 });

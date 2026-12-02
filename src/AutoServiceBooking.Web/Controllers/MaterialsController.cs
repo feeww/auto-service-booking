@@ -84,7 +84,9 @@ namespace AutoServiceBooking.Web.Controllers
             string materialName = form.Name.Trim();
             string materialNameLower = materialName.ToLowerInvariant();
             if (category.Id != 0 && await _dbContext.Materials.AnyAsync(
-                material => material.MaterialCategoryId == category.Id && material.Name.ToLower() == materialNameLower))
+                material => !material.IsDeleted &&
+                    material.MaterialCategoryId == category.Id &&
+                    material.Name.ToLower() == materialNameLower))
             {
                 ModelState.AddModelError(nameof(form.Name), "У цій категорії вже є матеріал із такою назвою.");
                 return View(await FillCategoryOptionsAsync(form));
@@ -155,6 +157,34 @@ namespace AutoServiceBooking.Web.Controllers
             }
 
             return View(nameof(Index), await _inventoryService.GetPageAsync(null, null, 1, form));
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Delete(int id)
+        {
+            MaterialDeleteViewModel? model = await _inventoryService.GetDeleteInfoAsync(id);
+            if (model == null)
+            {
+                return NotFound();
+            }
+
+            return View(model);
+        }
+
+        [HttpPost]
+        [ActionName("Delete")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteConfirmed(int id)
+        {
+            (bool notFound, string? materialName) = await _inventoryService.DeleteAsync(id);
+
+            if (notFound)
+            {
+                return NotFound();
+            }
+
+            TempData["SuccessMessage"] = $"Матеріал «{materialName}» видалено зі складу.";
+            return RedirectToAction(nameof(Index));
         }
 
         private async Task<MaterialFormViewModel> FillCategoryOptionsAsync(MaterialFormViewModel form)
